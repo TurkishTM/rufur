@@ -30,6 +30,7 @@ pub struct Exporter {
     skipframes: u32,
     frames: FrameSelection,
     force_play: bool,
+    quality: ruffle_render::quality::StageQuality,
 }
 
 impl Exporter {
@@ -52,6 +53,7 @@ impl Exporter {
             skipframes: opt.skipframes,
             frames: opt.frames,
             force_play: opt.force_play,
+            quality: opt.quality,
         })
     }
 
@@ -80,6 +82,7 @@ impl Exporter {
                     .map_err(|e| anyhow!(e.to_string()))?,
             )
             .with_locale(DeterministicLocaleBackend::default())
+            .with_quality(self.quality)
             .with_movie(movie)
             .with_viewport_dimensions(width, height, self.size.scale)
             .build();

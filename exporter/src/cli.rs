@@ -2,11 +2,16 @@ use crate::player_ext::PlayerExporterExt;
 use anyhow::Result;
 use clap::Parser;
 use ruffle_core::Player;
+use ruffle_render::quality::StageQuality;
 use ruffle_render_wgpu::clap::{GraphicsBackend, PowerPreference};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
+
+fn parse_quality(s: &str) -> Result<StageQuality, String> {
+    StageQuality::from_str(s).map_err(|_| format!("unknown quality {s:?}, expected low, medium, high or best"))
+}
 
 #[derive(Parser, Debug, Copy, Clone)]
 pub struct SizeOpt {
@@ -108,6 +113,14 @@ pub struct Opt {
     /// whereas a low power usage tends prefer integrated GPUs.
     #[clap(long, short, default_value = "high")]
     pub power: PowerPreference,
+
+    /// Stage quality to render at.
+    ///
+    /// The conformance framework renders each movie at the quality its `test.toml` asks for; without
+    /// this flag the exporter always renders at its own default, so a pixel comparison against a
+    /// recorded expectation measures the harness rather than Ruffle.
+    #[clap(long, default_value = "high", value_parser = parse_quality)]
+    pub quality: StageQuality,
 
     /// TODO Unused, remove after some time
     #[clap(long, action, hide = true)]

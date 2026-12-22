@@ -14,6 +14,7 @@ workspace = true
 clap = { workspace = true }
 futures = { workspace = true }
 ruffle_core = { path = "../core", features = ["default_font"] }
+ruffle_render = { path = "../render" }
 ruffle_render_wgpu = { path = "../render/wgpu", features = ["clap"] }
 image = { workspace = true, features = ["png"] }
 walkdir = { workspace = true }
