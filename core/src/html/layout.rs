@@ -1118,6 +1118,13 @@ pub enum LayoutContent<'gc> {
         #[collect(require_static)]
         char_end_pos: Vec<Twips>,
 
+        /// Absolute text positions of bidi control characters in this box.
+        ///
+        /// These characters keep their slot in the string and their advance in `char_end_pos`,
+        /// but Flash reports no bounds for them, so `char_x_bounds` returns `None` here.
+        #[collect(require_static)]
+        control_positions: Vec<usize>,
+
         /// Whether this text should be underlined.
         underline: bool,
     },
@@ -1187,11 +1194,33 @@ impl<'gc> LayoutBox<'gc> {
         span: &TextSpan,
     ) -> Self {
         let params = EvalParameters::from_span(span);
+        // `char_end_pos` is indexed by LOGICAL position, and Flash reports character bounds from
+        // the unshaped advances: a character absorbed into a ligature for drawing still keeps its
+        // own width here. The drawing path shapes and reorders, so its callback order and its `x`
+        // are visual; this vector must not be built from it.
         let mut char_end_pos = Vec::with_capacity(end - start);
-
-        font_set.evaluate(text, params, |_, _, _, advance, x| {
-            char_end_pos.push(x + advance);
+        let mut logical_x = Twips::ZERO;
+        font_set.evaluate_logical(text, params, |_, _, _, advance, _| {
+            logical_x += advance;
+            char_end_pos.push(logical_x);
         });
+
+        let control_positions: Vec<usize> = text
+            .char_indices()
+            .map(|(pos, c)| (pos, c.unwrap_or(char::REPLACEMENT_CHARACTER)))
+            .filter(|(_, c)| {
+                matches!(
+                    *c,
+                    '\u{200C}'
+                        | '\u{200E}'
+                        | '\u{200F}'
+                        | '\u{061C}'
+                        | '\u{202A}'..='\u{202E}'
+                        | '\u{2066}'..='\u{2069}'
+                )
+            })
+            .map(|(pos, _)| pos)
+            .collect();
 
         Self {
             bounds: Default::default(),
@@ -1202,6 +1231,7 @@ impl<'gc> LayoutBox<'gc> {
                 font_set,
                 params,
                 char_end_pos,
+                control_positions,
                 underline: span.style.underline,
             },
             last_in_line: false,
@@ -1343,9 +1373,19 @@ impl<'gc> LayoutBox<'gc> {
     pub fn char_x_bounds(&self, position: usize) -> Option<(Twips, Twips)> {
         let relative_position = position.checked_sub(self.start())?;
 
-        let LayoutContent::Text { char_end_pos, .. } = &self.content else {
+        let LayoutContent::Text {
+            char_end_pos,
+            control_positions,
+            ..
+        } = &self.content
+        else {
             return None;
         };
+
+        // Bidi control characters occupy a slot in the text but Flash reports no bounds for them.
+        if control_positions.contains(&position) {
+            return None;
+        }
 
         let origin_x = self.bounds().origin().x();
 
