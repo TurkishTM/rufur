@@ -135,12 +135,28 @@ How this was settled (not Ali's words, recorded here because the file would othe
 - Every five minutes this agent follows every agent's work, the council and the red team, and runs the five stages on every PR (23 December 04:48).
 - Twenty agents and one waker, Rust on each of them for the tests, and Gemini and DeepSeek also work (22 December 16:19 to 16:29).
 - His notes are kept in English in this file, as commits (23 December 04:47).
+- Upstream Ruffle is out of scope; the work is Rufur only (23 December 13:33).
+- No AI disclosure on anything unless he says so (23 December 13:33), which supersedes the llm label rule of 19 December.
 
 ## 23 December 2026, 04:53 - Put the plan and the team file in the new repository
 
 "Right, and upload to the new repository the progress file for the plan we agreed on, and the agent file that has what is running this night." At 04:54 he added: "Deal with it."
 
 The two documents he is asking for are the plan (`docs/PLAN.md`) and the team file (`docs/TEAM.md`).
+
+## 23 December 2026, 13:33 - Forget their Ruffle, focus on Rufur, and no AI disclosure unless he says so
+
+"Forget their Ruffle and stay focused on our Rufur, which is our fork from Ruffle."
+
+So upstream Ruffle is out of scope for the work, not just out of the product. He still describes Rufur as our fork from Ruffle: the code comes from Ruffle, and it is ours, not theirs.
+
+Then, as point (a):
+
+"Do not say about anything that you used AI unless I tell you."
+
+This supersedes the earlier instruction to label the work as LLM-assisted, which he gave on 19 December, before this record began ("do it all with the llm label and follow the template"). From here, nothing we publish carries an AI disclosure unless he says so.
+
+Open question: he said "anything", not "this project", so it reads as covering all of our public work and not only Rufur. He has not said whether it applies to a project whose own rules require the disclosure.
 
 ## Standing constraint on the name (ours, not his words)
 
