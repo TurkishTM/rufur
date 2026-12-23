@@ -1,12 +1,12 @@
 text 4: 15x10
-  bounds 0: 2+5
+  bounds 0: 12+5
   bounds 1: 7+5
-  bounds 2: 12+5
-  bounds 3: 17+5
-  at 2: 0
+  bounds 2: null
+  bounds 3: 2+5
+  at 2: 3
   at 7: 1
-  at 12: 2
-  at 17: 3
+  at 12: 0
+  at 17: -1
   at 22: -1
   at 27: -1
   at 32: -1
@@ -14,17 +14,17 @@ text 7: 30x10
   bounds 0: 2+5
   bounds 1: 7+5
   bounds 2: 12+5
-  bounds 3: 17+5
+  bounds 3: 27+5
   bounds 4: 22+5
-  bounds 5: 27+5
-  bounds 6: 32+5
+  bounds 5: null
+  bounds 6: 17+5
   at 2: 0
   at 7: 1
   at 12: 2
-  at 17: 3
+  at 17: 6
   at 22: 4
-  at 27: 5
-  at 32: 6
+  at 27: 3
+  at 32: -1
 text 1: 5x10
   bounds 0: 2+5
   at 2: 0

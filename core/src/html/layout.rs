@@ -1117,10 +1117,22 @@ pub enum LayoutContent<'gc> {
         #[collect(require_static)]
         char_end_pos: Vec<Twips>,
 
+        /// Where each character's cell starts, relative to this box, in the
+        /// order the characters are drawn.
+        ///
+        /// The drawing path shapes right-to-left device text and draws it from
+        /// right to left, so a character's place on the line is not its logical
+        /// position: in "سلام" the last character is drawn first, at the left.
+        /// Character bounds, the caret and hit testing all read this, so they
+        /// agree with each other and with what is drawn.
+        #[collect(require_static)]
+        char_x: Vec<Twips>,
+
         /// The width the text draws at, which is what line layout advances by.
         ///
-        /// This is not `char_end_pos.last()`: those are logical, unshaped advances (see above),
-        /// while shaping merges characters and narrows the drawn run.
+        /// This is `char_end_pos.last()`: the advances are the ones the drawing
+        /// path uses, so a character merged into a ligature has no width of its
+        /// own and the bounds stay inside the width.
         #[collect(require_static)]
         width: Twips,
 
@@ -1193,17 +1205,27 @@ impl<'gc> LayoutBox<'gc> {
         span: &TextSpan,
     ) -> Self {
         let params = EvalParameters::from_span(span);
-        // `char_end_pos` is indexed by LOGICAL position, and Flash reports character bounds from
-        // the unshaped advances: a character absorbed into a ligature for drawing still keeps its
-        // own width here. The drawing path shapes and reorders, so its callback order and its `x`
-        // are visual; this vector must not be built from it.
-        let mut char_end_pos = Vec::with_capacity(end - start);
-        let mut logical_x = Twips::ZERO;
-        font_set.evaluate_logical(text, params, |_, _, _, advance, _| {
-            logical_x += advance;
-            char_end_pos.push(logical_x);
+
+        // The callback order and its `x` are visual, and a character absorbed
+        // into a ligature reports no advance, so both vectors below are filled
+        // by logical position and read in the order they are needed.
+        let offsets: Vec<usize> = text.char_indices().map(|(pos, _)| pos).collect();
+        let mut advances = vec![Twips::ZERO; offsets.len()];
+        let mut char_x = vec![Twips::ZERO; offsets.len()];
+        font_set.evaluate(text, params, |pos, _, _, advance, x| {
+            if let Ok(index) = offsets.binary_search(&pos) {
+                advances[index] = advance;
+                char_x[index] = x;
+            }
         });
-        let width = font_set.measure(text, params);
+
+        let mut char_end_pos = Vec::with_capacity(advances.len());
+        let mut logical_x = Twips::ZERO;
+        for advance in &advances {
+            logical_x += *advance;
+            char_end_pos.push(logical_x);
+        }
+        let width = char_end_pos.last().copied().unwrap_or_default();
 
         Self {
             bounds: Default::default(),
@@ -1214,6 +1236,7 @@ impl<'gc> LayoutBox<'gc> {
                 font_set,
                 params,
                 char_end_pos,
+                char_x,
                 width,
                 underline: span.style.underline,
             },
@@ -1350,24 +1373,154 @@ impl<'gc> LayoutBox<'gc> {
         }
     }
 
-    /// Return x-axis char bounds of the given char relative to the whole layout.
-    pub fn char_x_bounds(&self, position: usize) -> Option<(Twips, Twips)> {
-        let relative_position = position.checked_sub(self.start())?;
-
+    /// The width of the character at the given logical position.
+    fn char_advance(&self, relative_position: usize) -> Option<Twips> {
         let LayoutContent::Text { char_end_pos, .. } = &self.content else {
             return None;
         };
-
-        let origin_x = self.bounds().origin().x();
-
-        Some(if relative_position == 0 {
-            (origin_x, origin_x + *char_end_pos.get(0)?)
+        let end = *char_end_pos.get(relative_position)?;
+        let start = if relative_position == 0 {
+            Twips::ZERO
         } else {
-            (
-                origin_x + *char_end_pos.get(relative_position - 1)?,
-                origin_x + *char_end_pos.get(relative_position)?,
-            )
+            *char_end_pos.get(relative_position - 1)?
+        };
+        Some(end - start)
+    }
+
+    /// Where the character at the given logical position starts, relative to the box.
+    pub fn char_start_x(&self, relative_position: usize) -> Option<Twips> {
+        let LayoutContent::Text { char_x, .. } = &self.content else {
+            return None;
+        };
+        char_x.get(relative_position).copied()
+    }
+
+    /// The start of the nearest character drawn to the right of this one.
+    ///
+    /// Characters merged into a ligature sit at the same place, so they are
+    /// skipped: they say nothing about the direction of the run.
+    fn next_distinct_x(&self, relative_position: usize) -> Option<Twips> {
+        let LayoutContent::Text { char_x, .. } = &self.content else {
+            return None;
+        };
+        let start = *char_x.get(relative_position)?;
+        char_x[relative_position + 1..]
+            .iter()
+            .copied()
+            .find(|&x| x != start)
+    }
+
+    /// The start of the nearest character drawn to the left of this one.
+    fn previous_distinct_x(&self, relative_position: usize) -> Option<Twips> {
+        let LayoutContent::Text { char_x, .. } = &self.content else {
+            return None;
+        };
+        let start = *char_x.get(relative_position)?;
+        char_x[..relative_position]
+            .iter()
+            .rev()
+            .copied()
+            .find(|&x| x != start)
+    }
+
+    /// Return x-axis char bounds of the given char relative to the whole layout.
+    pub fn char_x_bounds(&self, position: usize) -> Option<(Twips, Twips)> {
+        let relative_position = position.checked_sub(self.start())?;
+        let start = self.char_start_x(relative_position)?;
+        let advance = self.char_advance(relative_position)?;
+        let origin_x = self.bounds().origin().x();
+        Some((origin_x + start, origin_x + start + advance))
+    }
+
+    /// Where the caret sits for a logical position, relative to the box.
+    ///
+    /// `position` is a boundary between characters, so it runs from zero to the
+    /// number of characters. The caret sits on the edge of a character's cell
+    /// that faces the boundary: the right edge of the character before it, or
+    /// the left edge of the character after it, whichever way the text runs.
+    pub fn caret_x(&self, position: usize) -> Option<Twips> {
+        let LayoutContent::Text { char_x, .. } = &self.content else {
+            return None;
+        };
+        let length = char_x.len();
+        if length == 0 {
+            return None;
+        }
+
+        if position == 0 {
+            // The start of the text is on the far side of the first character.
+            let start = char_x[0];
+            return Some(match self.next_distinct_x(0) {
+                Some(next) if next < start => start + self.char_advance(0)?,
+                _ => start,
+            });
+        }
+
+        if position >= length {
+            // The end of the text is on the far side of the last character.
+            let last = length - 1;
+            let start = char_x[last];
+            return Some(match self.previous_distinct_x(last) {
+                Some(previous) if previous > start => start,
+                _ => start + self.char_advance(last)?,
+            });
+        }
+
+        let start = char_x[position];
+        Some(if start > char_x[position - 1] {
+            start
+        } else {
+            start + self.char_advance(position)?
         })
+    }
+
+    /// The logical boundary nearest a point, measured from the box's origin.
+    ///
+    /// The characters are walked in the order they are drawn, so a click on a
+    /// right-to-left run lands on the character drawn there. The answer is one
+    /// of the positions [`Self::caret_x`] reports, so a click and the caret it
+    /// produces always agree.
+    pub fn index_at_x(&self, x: Twips) -> Option<usize> {
+        let LayoutContent::Text { char_x, .. } = &self.content else {
+            return None;
+        };
+        let length = char_x.len();
+        if length == 0 {
+            return None;
+        }
+
+        let mut drawn: Vec<usize> = (0..length).collect();
+        drawn.sort_by_key(|&index| char_x[index]);
+
+        // A character with no width cannot hold a point; a character merged into
+        // a ligature has none.
+        let mut edge = self.caret_x(0)?;
+        let mut measured = false;
+        for index in drawn
+            .into_iter()
+            .filter(|&index| self.char_advance(index).unwrap_or_default() > Twips::ZERO)
+        {
+            measured = true;
+            let start = char_x[index];
+            let advance = self.char_advance(index)?;
+            if x < start {
+                break;
+            }
+            if x < start + advance {
+                let middle = start + advance / 2;
+                edge = if x < middle { start } else { start + advance };
+                break;
+            }
+            edge = start + advance;
+        }
+
+        if !measured {
+            // A font with no advances leaves no geometry to read: every point is
+            // past the text, so the caret goes to its end.
+            return Some(length);
+        }
+
+        (0..=length).find(|&position| self.caret_x(position) == Some(edge))
     }
 }
 

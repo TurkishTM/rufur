@@ -9,8 +9,12 @@ import flash.text.TextFormat;
 // so at size 10 a glyph is 5 pixels wide and the expected widths are arithmetic:
 //   "سلام"      shapes to 3 glyphs (seen-initial, lam-alef, meem-isolated) -> 15
 //   "ab سلام"   shapes to 3 Latin glyphs + the same 3           -> 30
-// The character bounds are logical and unshaped, so all four (or seven)
-// characters keep a 5 pixel cell even where a ligature merges two of them.
+// The characters are drawn from right to left, so a character's bounds are
+// where it is drawn, not where its logical position would be: in the word the
+// meem is at 2, the lam-alef at 7 and the seen at 12. The alef is merged into
+// the ligature, so it has no width and no bounds, and every cell stays inside
+// the 15 pixels the text draws at. getCharIndexAtPoint reads the same cells, so
+// a click and the caret it produces cannot disagree.
 [SWF(width="200", height="120")]
 public class Test extends Sprite {
     public function Test() {

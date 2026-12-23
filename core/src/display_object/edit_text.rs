@@ -1305,7 +1305,7 @@ impl<'gc> EditText<'gc> {
             font.evaluate(
                 text,
                 params,
-                |pos, transform, glyph, advance, x| {
+                |pos, transform, glyph, _advance, _x| {
                     if glyph.renderable(context) {
                         // If it's highlighted, override the color.
                         if matches!(visible_selection, Some(visible_selection) if visible_selection.contains(start + pos)) {
@@ -1325,18 +1325,18 @@ impl<'gc> EditText<'gc> {
                         glyph.render(context);
                         context.transform_stack.pop();
                     }
-
-                    // Update caret position
-                    if let Some(caret) = caret {
-                        if pos == caret {
-                            caret_x = x;
-                        } else if caret > 0 && pos == caret - 1 {
-                            // The caret may be rendered at the end, after all glyphs.
-                            caret_x = x + advance;
-                        }
-                    }
                 },
             );
+
+            // The caret is a position in the text, not a glyph: take it from
+            // the same table the character bounds come from, so the two cannot
+            // disagree. The shaped walk above draws in visual order and would
+            // put the caret inside a right-to-left word.
+            if let Some(caret) = caret
+                && let Some(x) = lbox.caret_x(caret)
+            {
+                caret_x = x;
+            }
 
             if caret.is_some() {
                 self.render_caret(context, caret_x, caret_height, params.color, render_state);
@@ -1660,22 +1660,14 @@ impl<'gc> EditText<'gc> {
             matrix = matrix.inverse().expect("Invertible layout matrix");
             let local_position = matrix * position;
 
-            if let Some((text, _tf, font, params)) =
-                layout_box.as_renderable_text(self.0.text_spans.borrow().text())
-            {
-                let mut result = 0;
-                font.evaluate(text, params, |pos, _transform, _glyph, advance, x| {
-                    if local_position.x >= x {
-                        if local_position.x > x + (advance / 2) {
-                            result = string_utils::next_char_boundary(text, pos);
-                        } else {
-                            result = pos;
-                        }
-                    }
-                });
-                if let LayoutContent::Text { start, .. } = layout_box.content() {
-                    return Some(result + start);
-                }
+            // Walk the characters in the order they are drawn: a right-to-left
+            // run is drawn from the other end, so its characters are not where
+            // their logical positions are. This is the same table that
+            // `char_index_at_point` reads, so a click gives one answer.
+            if let LayoutContent::Text { start, .. } = layout_box.content() {
+                // A box with no characters (an empty line) has nothing to walk,
+                // and the click belongs at its start.
+                return Some(layout_box.index_at_x(local_position.x).unwrap_or(0) + start);
             }
         }
 
