@@ -106,7 +106,7 @@ body:
     id: logs
     attributes:
       label: Logs or output
-      description: Run with `RUST_LOG=warn,ruffle=debug` if there is output worth having. Paste it as text, not as a picture of a terminal.
+      description: Run with `RUST_LOG=warn,ruffle=debug` if there is output worth having. If it crashed, paste the crash message and the backtrace. Paste all of it as text, not as a picture of a terminal.
     validations:
       required: false
 
