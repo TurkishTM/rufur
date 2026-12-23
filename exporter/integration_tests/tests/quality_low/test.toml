@@ -1,0 +1,4 @@
+# The frame the conformance suite records for this movie at `quality = "low"`
+# (tests/tests/swfs/from_shumway/acid/acid-bitmap-draw_quality_low).
+# It differs from the `high` frame in 25188 of 65536 pixels.
+args = ["--quality", "low"]

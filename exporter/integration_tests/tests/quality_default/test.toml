@@ -1,0 +1,2 @@
+# The exporter must render at `high` when no quality is given, so an existing
+# invocation keeps producing the frame it produced before --quality existed.

@@ -1,0 +1,9 @@
+# A quality the player does not have is refused, with the names it does have,
+# rather than silently rendering at the default.
+args = ["--quality", "ultra"]
+expected_status = 2
+expected_stderr = """
+error: invalid value 'ultra' for '--quality <QUALITY>': unknown quality: ultra (expected one of low, medium, high, best, 8x8, 8x8linear, 16x16, 16x16linear)
+
+For more information, try '--help'.
+"""

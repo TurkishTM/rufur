@@ -19,6 +19,7 @@ image = { workspace = true, features = ["png"] }
 indicatif = { workspace = true }
 rayon = { workspace = true }
 ruffle_core = { path = "../core", features = ["default_font"] }
+ruffle_render = { path = "../render" }
 ruffle_render_wgpu = { path = "../render/wgpu", features = ["clap"] }
 walkdir = { workspace = true }
 
