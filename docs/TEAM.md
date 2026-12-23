@@ -67,6 +67,10 @@ author has tried to break it.
 - For rendering work, a pixel comparison against Flash Player 32 at a stated
   quality level.
 - Nothing that turns an existing test red.
+- For a change that lands on `master` without a pull request, the commit message
+  names who reviewed it and what they returned.
+  That is the second pair of eyes, put
+  where the merge happens, because a direct merge leaves no other record of it.
 - Markdown formatted by the repository's own formatter, run inside the
   repository.
   `panache` reads `panache.toml` only when it runs from the
