@@ -1,0 +1,118 @@
+# Ali's notes on the Ruffle project
+
+A record of what Ali asked for on this project, in the order he asked for it. Kept in English because he asked for his notes to be kept in English, as commits on the repo. All times are Cairo time (EET).
+
+This is only a record of his instructions: no plans, no design, no analysis. Where a later instruction changes an earlier one, the earlier entry stays in place and is marked as superseded. Where something he said is ambiguous, it is written here as ambiguous and the question is left open.
+
+## Before the project: ten issues in TurkishTM/ruffle
+
+On 22 December 2026, ten issues were opened in TurkishTM/ruffle on his account, #1 to #10. They are the record of the work as it stood then. On 23 December at 04:40 he pointed to them as the progress file he meant: "I have it on GitHub."
+
+- #1 char_end_pos is indexed by logical position but filled in visual order: getCharBoundaries is wrong for RTL
+- #2 DefineFontInfo code table is parsed then dropped, so DefineFont v1 text has no character mapping
+- #3 ZWNJ and explicit bidi controls are drawn as .notdef boxes inside Arabic words
+- #4 App: the game hangs on the phone build (top priority)
+- #5 App: the map area renders black while part of the UI is visible
+- #6 App: missing GameBoxEnterFrame class is stubbed
+- #7 exporter has no --quality flag, so every pixel comparison against a recorded expectation measures the harness
+- #8 Masked gradient text renders banded and vertically offset (MaskTest-2)
+- #9 Gradient fill is quantised in device space: step count scales with render size (MaskTest-2)
+- #10 Masked text sits about 6 px lower than the reference in MaskTest-2
+
+Issues #4, #5 and #6 are about the game app. On 23 December at 04:43 he said to forget the game (recorded below).
+
+## 22 December 2026, 16:19 - Today is the rest of the Ruffle work
+
+- The rest of the Ruffle work is what he wants today.
+- Twenty agents, plus one agent whose job is to wake them.
+- All of them work on the same items in the Ruffle task list, and everything they produce goes to a team that tries to break it, in a loop.
+- Install Rust on all of them so they can run the tests.
+- He asked whether each agent could have 25 agents under it, as separate things.
+
+## 22 December 2026, 16:24 - "Ruffle" means our own Arabic Ruffle
+
+He corrected the agent: Ruffle is ours, the Arabic Ruffle we were working on the day before.
+
+## 22 December 2026, 16:25 to 16:26 - Issues and small PRs on our own repo
+
+- He asked why the agent was not opening issues on our repo and committing to it.
+- Make issues and small PRs, and push when the work has passed the five rounds and the red team.
+
+## 22 December 2026, 16:27 - Gemini and DeepSeek work too
+
+Gemini and DeepSeek run with the rest of the team.
+
+## 22 December 2026, 16:29 - Use the API keys in the vault
+
+The API keys are in the vault; use them.
+
+## 22 December 2026, 19:38 (voice note) - Drop the game, stay on Ruffle
+
+"Forget the game I have. I want you to work on Ruffle only."
+
+## 22 December 2026, 20:31 - Save the Ruffle progress in a progress file
+
+- Save all the progress and the analysis on Ruffle in a progress file, so that when we come back to it everything is in order.
+- Point all the models, the teams, the council and the API at the diasso scan topic.
+- He wants a real experiment that shows what we mean, with a clear screenshot, in a real application.
+
+## 22 December 2026, 23:44 - Upstream Ruffle is dropped; Ruffle now means our fork
+
+"Leave Ruffle alone completely. For us, Ruffle is now the fork we are going to make, our own private copy only."
+
+From this point in these notes, "Ruffle" means our fork, not upstream Ruffle.
+
+## 23 December 2026, 03:56 - PRs must pass the five stages with the red team
+
+"The PRs have to pass the five stages with the red team."
+
+## 23 December 2026, 04:38 to 04:40 - Back to Ruffle, and the progress file is on GitHub
+
+- Go back to working on Ruffle. Ruffle is ours.
+- There is a progress file: read it, solve the problems, and work with the council, the red team and the five stages.
+- The progress file is on his GitHub.
+
+## 23 December 2026, 04:43 (voice note) - A new project: the fork is the product
+
+He said, in substance:
+
+"What game? Focus on what I am telling you. You are going to work on our fork on GitHub; this is a completely new project. Forget the game we were making, forget all of that. Take from it only Ruffle: we are going to modify it. We will add Arabic language support and fix all the problems that were there before. We will make it exactly like Flash Player: we want to solve all of its problems and make it like the latest version of Flash Player."
+
+This supersedes the game work and the earlier framing of the project as an app. From here the project is the fork itself.
+
+## 23 December 2026, 04:44 (voice note) - Open it, work on it, test it
+
+"Yes, open the fork and work on it and test it and everything; I want you to do good work."
+
+## 23 December 2026, 04:45 (voice note) - Commit straight away, and merge the PRs
+
+"Commit right away, and accept the PRs and merge them on Ruffle."
+
+Open question: which PRs he means. Nothing in his messages names them; in context they read as PRs in our own fork. He has not said what to do if the fork has none.
+
+Relation to the 22 December 16:26 entry: that one made a push wait for the five rounds and the red team, and this one says to commit straight away. He has not said which of the two wins, and he repeats the five-stage and red-team requirement afterwards (04:46) without tying it to the commit.
+
+## 23 December 2026, 04:45 (voice note) - Flash Player 32 as the reference
+
+"Get Flash Player 32 from the archive site, or download the latest working version of Flash Player, and use it, and look at the comparisons against it on the most popular things that need Flash Player, the things that used to break the old Flash Player and then became fine."
+
+## 23 December 2026, 04:46 - Five stages, the council and the red team
+
+"Work the five stages, the council and the red team."
+
+## 23 December 2026, 04:47 - Keep these notes
+
+"Make an agent that follows this Ruffle work and saves all my notes in English as a commit on the repo."
+
+That is this file. He did not say how often it should be updated; it is updated when he says something new.
+
+## Standing instructions, as they stand now
+
+- The project is our fork, TurkishTM/ruffle. The game is out and upstream Ruffle is out (22 December 19:38 and 23:44, 23 December 04:43).
+- Arabic support is first class, every known problem gets fixed, and the fork should be like the latest Flash Player (23 December 04:43).
+- Flash Player 32 is the reference to compare against, on the most popular Flash content (23 December 04:45).
+- Everything passes the five stages with the red team (22 December 16:26, 23 December 03:56, 04:39, 04:46).
+- Issues and small PRs on our own repo, not one large change (22 December 16:25 to 16:26).
+- Commit straight away (23 December 04:45). He has not said how this sits with the earlier rule that a push waits for the five rounds.
+- Twenty agents and one waker, Rust on each of them for the tests, and Gemini and DeepSeek also work (22 December 16:19 to 16:29).
+- His notes are kept in English in this file, as commits (23 December 04:47).
