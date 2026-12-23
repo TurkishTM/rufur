@@ -120,7 +120,7 @@ This is the second job of the agent that keeps these notes. Silence is the norma
 
 This supersedes the 22 December 23:44 entry. It is no longer a fork of anyone and no longer our private copy of upstream: it is a new version, named rufur, and what sets it apart is Arabic support and being the closest thing to Flash Player.
 
-Open question: he did not say whether the new name means a new repository, a rename of the existing one, or both, and he did not say what should happen to TurkishTM/ruffle. Nothing in these notes settles it.
+How this was settled (not Ali's words, recorded here because the file would otherwise leave it open): a new repository under his account, TurkishTM/ruffle becomes TurkishTM/rufur's source of the code, and TurkishTM/ruffle stays where it is and is not touched. It still holds the ten issues that are the project's record, and deleting a repository is irreversible, so nothing is removed. These notes move to rufur once it exists: a fresh docs/ali-notes.md there carries this whole record forward, and this file gets a closing entry saying where the project went.
 
 ## Standing instructions, as they stand now
 
@@ -133,3 +133,7 @@ Open question: he did not say whether the new name means a new repository, a ren
 - Every five minutes this agent follows every agent's work, the council and the red team, and runs the five stages on every PR (23 December 04:48).
 - Twenty agents and one waker, Rust on each of them for the tests, and Gemini and DeepSeek also work (22 December 16:19 to 16:29).
 - His notes are kept in English in this file, as commits (23 December 04:47).
+
+## Standing constraint on the name (ours, not his words)
+
+Rufur is a derivative work of Ruffle, which is MIT and Apache-2.0. The licence texts and the copyright notices stay, and the README says what it is based on. Ali agreed to this at 04:52, replying to the proposal: "Yes, that is right, do that." 
