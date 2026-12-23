@@ -60,7 +60,9 @@ The API keys are in the vault; use them.
 
 "Leave Ruffle alone completely. For us, Ruffle is now the fork we are going to make, our own private copy only."
 
-From this point in these notes, "Ruffle" means our fork, not upstream Ruffle.
+From this point in these notes, "Ruffle" means our own copy, not upstream Ruffle.
+
+**Superseded on 23 December at 04:50** (see that entry): it is no longer a fork at all, it is a new version under the name rufur.
 
 ## 23 December 2026, 03:56 - PRs must pass the five stages with the red team
 
@@ -112,9 +114,17 @@ That is this file. He did not say how often it should be updated; it is updated 
 
 This is the second job of the agent that keeps these notes. Silence is the normal outcome of a cycle. It reports when a PR is up without the gate, when a lane has gone quiet with work in flight, when an agent claims something its own evidence does not support, and when a Ruffle commit has no test behind it.
 
+## 23 December 2026, 04:50 - Not a fork any more: a new version called rufur
+
+"No, make this not a fork of anyone any more; make it a new version of Ruffle under the name rufur, so that it stands out for its Arabic support and offers the closest alternative to Flash Player."
+
+This supersedes the 22 December 23:44 entry. It is no longer a fork of anyone and no longer our private copy of upstream: it is a new version, named rufur, and what sets it apart is Arabic support and being the closest thing to Flash Player.
+
+Open question: he did not say whether the new name means a new repository, a rename of the existing one, or both, and he did not say what should happen to TurkishTM/ruffle. Nothing in these notes settles it.
+
 ## Standing instructions, as they stand now
 
-- The project is our fork, TurkishTM/ruffle. The game is out and upstream Ruffle is out (22 December 19:38 and 23:44, 23 December 04:43).
+- The project is a new version of Ruffle called rufur, not a fork of anyone (23 December 04:50, superseding the fork framing of 22 December 23:44). The game is out and upstream Ruffle is out (22 December 19:38 and 23:44, 23 December 04:43).
 - Arabic support is first class, every known problem gets fixed, and the fork should be like the latest Flash Player (23 December 04:43).
 - Flash Player 32 is the reference to compare against, on the most popular Flash content (23 December 04:45).
 - Everything passes the five stages with the red team (22 December 16:26, 23 December 03:56, 04:39, 04:46).
