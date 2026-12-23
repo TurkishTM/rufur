@@ -10,13 +10,13 @@ Rufur is a derivative work of Ruffle, which is MIT and Apache-2.0 licensed. The 
 - Arabic first. Arabic shaping, bidi and Arabic device text are the reason the project exists, and they come before the rendering work.
 - Flash Player 32 is the oracle. Where our output and its output disagree, its output is right.
 - The game is dropped. Nothing in this repository is about the game app the work started from.
-- The ten issues opened on 22 December are the backlog.
+- The ten issues opened on 22 December are the backlog, and they stay in TurkishTM/ruffle.
 - Nothing lands without the gate described in TEAM.md.
 
 ## What is not decided, or was our judgement
 
 - The order of the Arabic issues. They are worked in the order below because that is the order the work makes sense in, not because it was specified.
-- The repository name is fixed, but what happens to the old fork's issue history is a decision that has not been made.
+- The repository name is fixed. The old fork's issue history stays where it is; that was decided on 23 December, and it is why this repository does not duplicate the backlog.
 - How much of the "most popular Flash content" is enough for phase 3. No corpus has been agreed.
 
 ## Phases, in order
@@ -25,7 +25,7 @@ Rufur is a derivative work of Ruffle, which is MIT and Apache-2.0 licensed. The 
 
 The repository exists and can be read by a stranger.
 
-Done when: the licence texts and copyright notices from Ruffle are present, the README says what Rufur is and what it is based on, the backlog is in the issue tracker, and these documents are in `docs/`.
+Done when: the licence texts and copyright notices from Ruffle are present, the README says what Rufur is and what it is based on, the plan points at where the backlog lives, and these documents are in `docs/`.
 
 Proved by: the repository itself.
 
@@ -62,6 +62,8 @@ Proved by: the suite, plus the same pixel comparison on the corpus. The corpus i
 - Every claim in a pull request comes with the command that produced it.
 
 ## The backlog
+
+The backlog lives in TurkishTM/ruffle, in the ten issues opened on 22 December, and it stays there. The discussion around each issue belongs with the code that was written for it, and moving the issues would split that record. Rufur's own issue tracker is for new reports about this repository.
 
 Ten issues were opened on 22 December. Three of them (#4, #5, #6) are about the game app, which is dropped, so they are not part of this plan. The seven that remain are worked in this order:
 
