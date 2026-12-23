@@ -1,0 +1,6 @@
+num_ticks = 4
+# The main timeline's SymbolClass entry names a class that no ABC block in the
+# movie defines. Flash Player leaves the symbol with its default class and keeps
+# playing; so does Rufur, and it reports the exact name it looked for.
+# test.swf is delayed_symbolclass/test.swf with the SymbolClass name "Main"
+# replaced by "Nope" (same length) in the binary.

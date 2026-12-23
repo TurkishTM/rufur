@@ -1,0 +1,6 @@
+ReferenceError: Error #1014: Class trace could not be found.
+In SecondFrameChild class initializer
+In SecondFrameChild script initializer
+Constructed SecondFrameChild
+In FourthFrameChild class initializer
+In FourthFrameChild script initializer

@@ -4400,12 +4400,19 @@ impl<'gc, 'a> MovieClip<'gc> {
                         }
                     }
                     Err(err) => {
-                        Avm2::uncaught_error(
-                            &mut activation,
-                            Some(self.into()),
-                            err,
-                            "Error attempting to lookup AVM2 symbol class",
-                        );
+                        // A SymbolClass entry can name a class that no loaded ABC
+                        // block defines. Record the exact name and where, if
+                        // anywhere, the loaded ABC blocks do define it, so a
+                        // class that is genuinely absent is not confused with one
+                        // that exists somewhere this movie's domain cannot reach.
+                        // Either way the symbol keeps its default class and the
+                        // movie keeps playing: that no-op binding is what Flash
+                        // Player leaves behind, so no stub class is needed here.
+                        let info =
+                            Avm2::describe_missing_symbol_class(&mut activation, domain, name);
+                        let info = format!("Error attempting to lookup AVM2 symbol class: {info}");
+
+                        Avm2::uncaught_error(&mut activation, Some(self.into()), err, &info);
                     }
                 }
             }

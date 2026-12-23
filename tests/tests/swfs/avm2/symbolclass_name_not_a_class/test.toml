@@ -1,0 +1,6 @@
+num_ticks = 4
+# The main timeline's SymbolClass entry names a value that the movie's domain
+# does define, but not as a class. The symbol keeps its default class and
+# playback continues.
+# test.swf is delayed_symbolclass/test.swf with the SymbolClass name "Main"
+# replaced by "trace" in the binary.
