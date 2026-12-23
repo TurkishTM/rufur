@@ -22,6 +22,31 @@ Nothing lands without both.
 Not a fix that looks obvious, not a one-line change, not documentation of code
 that was never run.
 
+## The five stages
+
+The gate is five stages, named here so a change can be walked through them in
+order.
+The five rounds and the second pair of eyes above are stages 3 and 5; nothing
+here replaces them.
+
+1. **Prove it** - reproduce the defect or show the gap, with evidence, before any
+   code changes.
+   The author does this.
+2. **Fix it** - the smallest change that closes it and touches nothing unrelated.
+   The author writes it.
+3. **Test it** - run it the way a user would, on the machine, with a test that
+   fails before the change and passes after.
+   The author runs it, and this is the
+   round repeated five times.
+4. **Break it** - try to break your own change: security, inputs it does not
+   cover, what it could regress.
+   The author does this before asking anyone
+   else.
+5. **Red team** - the second pair of eyes, someone who did not write the change,
+   re-running everything and returning PASS or PASS WITH CHANGES.
+   A reviewer who
+   did not write the change runs it.
+
 ## Why the gate exists
 
 Two things go wrong often enough to design around:
