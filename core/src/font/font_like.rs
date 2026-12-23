@@ -1,3 +1,4 @@
+use crate::font::arabic_shaping;
 use crate::font::glyph::GlyphRef;
 use crate::font::{Font, FontMetrics, FontType, Glyph};
 use crate::html::TextSpan;
@@ -88,9 +89,60 @@ pub trait FontLike<'gc> {
     ///
     /// It's guaranteed that this function will iterate over all characters
     /// from the text, irrespectively of whether they have a glyph or not.
+    ///
+    /// The character at each position is drawn as it is, so a letter that takes
+    /// a different shape next to its neighbours is drawn in the shape its font
+    /// maps the character to. This is what measurement wants: the width of the
+    /// text as written, not as drawn. Use [`FontLike::evaluate_shaped`] to draw.
     fn evaluate(
         &self,
         text: &WStr, // TODO: take an `IntoIterator<Item=char>`, to not depend on string representation?
+        params: EvalParameters,
+        glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
+    ) {
+        self.evaluate_glyphs(
+            text.char_indices().map(|(pos, c)| {
+                let c = c.unwrap_or(char::REPLACEMENT_CHARACTER);
+                (pos, c, Some(c))
+            }),
+            params,
+            glyph_func,
+        );
+    }
+
+    /// Evaluate this font against shaped text, for drawing.
+    ///
+    /// Each position draws the character [`arabic_shaping::shape`] gives it, so
+    /// an Arabic letter is drawn in the form its neighbours call for, a lam and
+    /// an alef are drawn as one shape, and a control that carries no ink draws
+    /// nothing while keeping its place in the text.
+    ///
+    /// Positions are the same offsets [`FontLike::evaluate`] reports, and a
+    /// position that draws nothing reports the character that is there.
+    fn evaluate_shaped(
+        &self,
+        text: &WStr,
+        params: EvalParameters,
+        glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
+    ) {
+        let chars = text.char_indices().zip(arabic_shaping::shape(text)).map(
+            |((pos, character), drawn)| {
+                (pos, character.unwrap_or(char::REPLACEMENT_CHARACTER), drawn)
+            },
+        );
+
+        self.evaluate_glyphs(chars, params, glyph_func);
+    }
+
+    /// The glyph-by-glyph evaluation behind [`FontLike::evaluate`] and
+    /// [`FontLike::evaluate_shaped`].
+    ///
+    /// Each item is the position of a character in the text, the character
+    /// itself, and the character to draw for it, or `None` for a position that
+    /// draws nothing and takes up no room.
+    fn evaluate_glyphs(
+        &self,
+        chars: impl Iterator<Item = (usize, char, Option<char>)>,
         params: EvalParameters,
         mut glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
     ) {
@@ -101,24 +153,43 @@ pub trait FontLike<'gc> {
 
         // TODO [KJ] I'm not sure whether we should iterate over characters here or over code units.
         //   I suspect Flash Player does not support full UTF-16 when displaying and laying out text.
-        let mut char_indices = text
-            .char_indices()
-            .map(|(pos, c)| (pos, c.unwrap_or(char::REPLACEMENT_CHARACTER)))
-            .peekable();
+        let mut chars = chars.peekable();
 
         let kerning_enabled =
             self.has_kerning_info() && (self.font_type().is_device() || params.kerning);
 
         let mut x = Twips::ZERO;
-        while let Some((pos, c)) = char_indices.next() {
-            if let Some(resolution) = self.resolve_glyph(c) {
+        while let Some((pos, character, drawn)) = chars.next() {
+            let Some(drawn) = drawn else {
+                // Nothing to draw: a joining control, or the half of a ligature
+                // the other letter took over. The position stays in the text
+                // and takes up no room.
+                glyph_func(
+                    pos,
+                    &transform,
+                    Glyph::empty(character).as_ref(),
+                    Twips::ZERO,
+                    x,
+                );
+                continue;
+            };
+
+            // A font that does not carry the presentation forms still has the
+            // letter itself, and drawing that beats drawing nothing.
+            let resolution = self.resolve_glyph(drawn).or_else(|| {
+                (drawn != character)
+                    .then(|| self.resolve_glyph(character))
+                    .flatten()
+            });
+
+            if let Some(resolution) = resolution {
                 let glyph = resolution.glyph;
                 let scale = params.height.get() as f32 / resolution.font.scale();
                 let mut advance = glyph.advance();
                 if kerning_enabled {
-                    let next_char = char_indices.peek().map(|(_, ch)| *ch);
+                    let next_char = chars.peek().and_then(|&(_, _, drawn)| drawn);
                     let kerning = next_char
-                        .map(|ch| self.get_kerning_offset(c, ch))
+                        .map(|ch| self.get_kerning_offset(drawn, ch))
                         .unwrap_or_default();
                     advance += kerning;
                 }
@@ -152,7 +223,13 @@ pub trait FontLike<'gc> {
             } else {
                 // No glyph, zero advance.  This makes it possible to use this method for purposes
                 // other than rendering the font, e.g. measurement, iterating over characters.
-                glyph_func(pos, &transform, Glyph::empty(c).as_ref(), Twips::ZERO, x);
+                glyph_func(
+                    pos,
+                    &transform,
+                    Glyph::empty(character).as_ref(),
+                    Twips::ZERO,
+                    x,
+                );
             }
         }
     }
