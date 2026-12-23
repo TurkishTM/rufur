@@ -12,7 +12,7 @@ body:
         other way round. If you are not sure which one is wrong, say so in the
         report rather than guessing.
 
-        Do not report security problems here. See [SECURITY.md](../blob/master/SECURITY.md).
+        Do not report security problems here. See [SECURITY.md](../../SECURITY.md).
 
   - type: textarea
     id: what-happened
