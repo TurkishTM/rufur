@@ -274,7 +274,7 @@ impl UiBackend for DesktopUiBackend {
             .event_loop
             .send_event(RuffleEvent::OpenDialog(DialogDescriptor::ShowMessage(
                 MessageDialogConfiguration::new(
-                    LocalizableText::NonLocalizedText("Ruffle".into()),
+                    LocalizableText::NonLocalizedText(crate::RUFUR_NAME.into()),
                     LocalizableText::NonLocalizedText(message.to_string().into()),
                 ),
             )));

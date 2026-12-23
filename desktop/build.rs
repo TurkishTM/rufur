@@ -35,6 +35,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         channel = get_channel()
     );
 
+    // A release build reports the version it was tagged with; anything else
+    // reports the crate version.
+    println!("cargo:rerun-if-env-changed=RUFUR_VERSION");
+    println!(
+        "cargo:rustc-env=RUFUR_VERSION={version}",
+        version = get_version()
+    );
+
     // Some SWFS have a large amount of recursion (particularly
     // around `goto`s). Increase the stack size on Windows
     // accommodate this (the default on Linux is high enough). We
@@ -50,6 +58,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     Ok(())
+}
+
+fn get_version() -> Cow<'static, str> {
+    match env::var("RUFUR_VERSION") {
+        Ok(version) if !version.is_empty() => Cow::Owned(version),
+        _ => Cow::Borrowed(env!("CARGO_PKG_VERSION")),
+    }
 }
 
 fn get_channel() -> Cow<'static, str> {
