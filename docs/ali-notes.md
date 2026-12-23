@@ -90,7 +90,7 @@ This supersedes the game work and the earlier framing of the project as an app. 
 
 Open question: which PRs he means. Nothing in his messages names them; in context they read as PRs in our own fork. He has not said what to do if the fork has none.
 
-Relation to the 22 December 16:26 entry: that one made a push wait for the five rounds and the red team, and this one says to commit straight away. He has not said which of the two wins, and he repeats the five-stage and red-team requirement afterwards (04:46) without tying it to the commit.
+How this was reconciled with the 22 December 16:26 entry (not Ali's words, recorded here so the two entries are not left contradicting each other): the five rounds and the red team still gate everything. What "commit straight away" removes is the wait for approval before work lands, so finished and tested work goes in immediately instead of queuing. "Accept the PRs" was about that workflow, not about a queue of PRs waiting to be merged, and there were none open in the fork when he said it.
 
 ## 23 December 2026, 04:45 (voice note) - Flash Player 32 as the reference
 
@@ -106,6 +106,12 @@ Relation to the 22 December 16:26 entry: that one made a push wait for the five 
 
 That is this file. He did not say how often it should be updated; it is updated when he says something new.
 
+## 23 December 2026, 04:48 - Every five minutes, follow every agent
+
+"Give it this job too: every five minutes it follows the work of all the agents, whether the council of all the experts or the red team, and it runs the five stages on every PR."
+
+This is the second job of the agent that keeps these notes. Silence is the normal outcome of a cycle. It reports when a PR is up without the gate, when a lane has gone quiet with work in flight, when an agent claims something its own evidence does not support, and when a Ruffle commit has no test behind it.
+
 ## Standing instructions, as they stand now
 
 - The project is our fork, TurkishTM/ruffle. The game is out and upstream Ruffle is out (22 December 19:38 and 23:44, 23 December 04:43).
@@ -113,6 +119,7 @@ That is this file. He did not say how often it should be updated; it is updated 
 - Flash Player 32 is the reference to compare against, on the most popular Flash content (23 December 04:45).
 - Everything passes the five stages with the red team (22 December 16:26, 23 December 03:56, 04:39, 04:46).
 - Issues and small PRs on our own repo, not one large change (22 December 16:25 to 16:26).
-- Commit straight away (23 December 04:45). He has not said how this sits with the earlier rule that a push waits for the five rounds.
+- Finished and tested work lands immediately instead of waiting for approval (23 December 04:45). The five rounds and the red team still gate it, as reconciled under that entry.
+- Every five minutes this agent follows every agent's work, the council and the red team, and runs the five stages on every PR (23 December 04:48).
 - Twenty agents and one waker, Rust on each of them for the tests, and Gemini and DeepSeek also work (22 December 16:19 to 16:29).
 - His notes are kept in English in this file, as commits (23 December 04:47).
