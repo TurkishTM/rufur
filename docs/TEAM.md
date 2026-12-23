@@ -34,8 +34,8 @@ here replaces them.
    The author does this.
 2. **Fix it** - the smallest change that closes it and touches nothing unrelated.
    The author writes it.
-3. **Test it** - run it the way a user would, on the machine, with a test that
-   fails before the change and passes after.
+3. **Test it** - run it the way a user would, on a real machine, not only under
+   the test harness, with a test that fails before the change and passes after.
    The author runs it, and this is the
    round repeated five times.
 4. **Break it** - try to break your own change: security, inputs it does not
