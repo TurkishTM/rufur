@@ -1,6 +1,8 @@
-# Ali's notes on the Ruffle project
+# Ali's notes on the Rufur project
 
 A record of what Ali asked for on this project, in the order he asked for it. Kept in English because he asked for his notes to be kept in English, as commits on the repo. All times are Cairo time (EET).
+
+This record began when the project was a Ruffle fork; on 23 December at 04:50 the product became Rufur, and that entry explains it.
 
 This is only a record of his instructions: no plans, no design, no analysis. Where a later instruction changes an earlier one, the earlier entry stays in place and is marked as superseded. Where something he said is ambiguous, it is written here as ambiguous and the question is left open.
 
@@ -133,6 +135,12 @@ How this was settled (not Ali's words, recorded here because the file would othe
 - Every five minutes this agent follows every agent's work, the council and the red team, and runs the five stages on every PR (23 December 04:48).
 - Twenty agents and one waker, Rust on each of them for the tests, and Gemini and DeepSeek also work (22 December 16:19 to 16:29).
 - His notes are kept in English in this file, as commits (23 December 04:47).
+
+## 23 December 2026, 04:53 - Put the plan and the team file in the new repository
+
+"Right, and upload to the new repository the progress file for the plan we agreed on, and the agent file that has what is running this night." At 04:54 he added: "Deal with it."
+
+The two documents he is asking for are the plan (`docs/PLAN.md`) and the team file (`docs/TEAM.md`).
 
 ## Standing constraint on the name (ours, not his words)
 
