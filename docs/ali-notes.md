@@ -136,7 +136,7 @@ How this was settled (not Ali's words, recorded here because the file would othe
 - Twenty agents and one waker, Rust on each of them for the tests, and Gemini and DeepSeek also work (22 December 16:19 to 16:29).
 - His notes are kept in English in this file, as commits (23 December 04:47).
 - Upstream Ruffle is out of scope; the work is Rufur only (23 December 13:33).
-- No AI disclosure on anything unless he says so (23 December 13:33), which supersedes the llm label rule of 19 December.
+- No AI disclosure on anything unless he says so (23 December 13:33), which supersedes the llm label rule of 19 December. A project that requires the disclosure is out; we do not contribute there.
 
 ## 23 December 2026, 04:53 - Put the plan and the team file in the new repository
 
@@ -156,7 +156,7 @@ Then, as point (a):
 
 This supersedes the earlier instruction to label the work as LLM-assisted, which he gave on 19 December, before this record began ("do it all with the llm label and follow the template"). From here, nothing we publish carries an AI disclosure unless he says so.
 
-Open question: he said "anything", not "this project", so it reads as covering all of our public work and not only Rufur. He has not said whether it applies to a project whose own rules require the disclosure.
+How this was settled on the same day (not Ali's words, recorded because the whole contribution pipeline now runs on it): a project whose own rules require an AI disclosure is out. We do not contribute there at all. His "anything" is read as that, not as "we would disclose if a project forced us": we stay away instead. Two patches were dropped on that basis on 23 December.
 
 ## Standing constraint on the name (ours, not his words)
 
