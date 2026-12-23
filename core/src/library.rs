@@ -149,13 +149,25 @@ impl<'gc> MovieLibrary<'gc> {
 
     pub fn register_font_name(
         &mut self,
+        gc_context: &Mutation<'gc>,
         character_id: u16,
         font_name: &str,
         is_bold: bool,
         is_italic: bool,
+        code_table: &[u16],
     ) {
         let Some(Character::Font(font)) = self.character_by_id(character_id) else {
             return;
+        };
+
+        // `DefineFont` carries no character codes of its own; they arrive in
+        // the `DefineFontInfo` that follows it, one per glyph in glyph order.
+        let font = if font.is_define_font_1() && !code_table.is_empty() {
+            let font = font.with_code_table(gc_context, code_table);
+            self.characters.insert(character_id, Character::Font(font));
+            font
+        } else {
+            font
         };
 
         let (is_bold, is_italic) = if font.is_define_font_1() {
@@ -831,5 +843,109 @@ impl<'gc> FontMap<'gc> {
 
     pub fn iter_all(&self) -> impl Iterator<Item = Font<'gc>> {
         self.0.values().copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::character::Character;
+    use crate::font::{Font, FontQuery, FontType};
+    use crate::tag_utils::{SwfMovie, SwfMovieData};
+    use gc_arena::{Arena, Static};
+    use ruffle_render::backend::ViewportDimensions;
+    use ruffle_render::backend::null::NullRenderer;
+    use swf::{Font1, FontInfo, FontInfoFlag, Header, Language, SwfStr, Tag};
+
+    fn null_renderer() -> NullRenderer {
+        NullRenderer::new(ViewportDimensions {
+            width: 100,
+            height: 80,
+            scale_factor: 1.0,
+        })
+    }
+
+    fn font1(id: u16, glyph_count: usize) -> Font1 {
+        Font1 {
+            id,
+            glyphs: vec![Vec::new(); glyph_count],
+        }
+    }
+
+    /// Writes a movie carrying a `DefineFont` (v1) and the `DefineFontInfo`
+    /// that gives it its character codes, then loads it back, so the tags
+    /// reaching the library are the ones a real file would carry.
+    fn movie_with_font_info<'gc>(
+        gc_context: &Mutation<'gc>,
+        id: u16,
+        glyph_count: usize,
+        codes: &[u16],
+    ) -> SwfMovie<'gc> {
+        let tags = [
+            Tag::DefineFont(font1(id, glyph_count)),
+            Tag::DefineFontInfo(Box::new(FontInfo {
+                id,
+                version: 1,
+                name: SwfStr::from_bytes(b"Test"),
+                flags: FontInfoFlag::empty(),
+                language: Language::Unknown,
+                code_table: codes.to_vec(),
+            })),
+            Tag::ShowFrame,
+        ];
+        let mut bytes = Vec::new();
+        swf::write::write_swf(&Header::default_with_swf_version(6), &tags, &mut bytes).unwrap();
+        let data = SwfMovieData::from_data(&bytes, "test.swf".into(), None, None).unwrap();
+        SwfMovie::new(gc_context, data)
+    }
+
+    /// The whole path `MovieClip::define_font_1` and `::define_font_info` take:
+    /// the font is registered from `DefineFont`, then the code table from the
+    /// `DefineFontInfo` that follows it reaches it through `register_font_name`.
+    #[test]
+    fn define_font_info_code_table_reaches_the_registered_font() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let movie = movie_with_font_info(gc_context, 7, 2, &[b'A'.into(), b'B'.into()]);
+            let mut library = MovieLibrary::new(movie);
+            let mut renderer = null_renderer();
+
+            let font = Font::from_font1_tag(gc_context, &mut renderer, font1(7, 2));
+            assert!(library.register_character(7, Character::Font(font)));
+
+            // Before `DefineFontInfo` arrives no character resolves; this is
+            // the state the font was left in when the table was dropped.
+            assert!(
+                library
+                    .get_font(7)
+                    .unwrap()
+                    .get_glyph_for_char('A')
+                    .is_none()
+            );
+
+            library.register_font_name(
+                gc_context,
+                7,
+                "Test",
+                false,
+                false,
+                &[b'A'.into(), b'B'.into()],
+            );
+
+            let font = library.get_font(7).unwrap();
+            assert!(font.get_glyph_for_char('A').is_some());
+            assert!(font.get_glyph_for_char('B').is_some());
+            assert!(font.get_glyph_for_char('C').is_none());
+            // Text fields find an embedded font by the name the tag gave it,
+            // and the font that name resolves to carries the codes too.
+            let query = FontQuery::new(FontType::Embedded, "Test".to_string(), false, false);
+            let by_name = library
+                .fonts
+                .find(&query)
+                .expect("font registered under the tag's name");
+            assert!(by_name.get_glyph_for_char('A').is_some());
+            assert!(by_name.get_glyph_for_char('B').is_some());
+
+            Static(())
+        });
     }
 }
