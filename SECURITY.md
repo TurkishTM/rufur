@@ -19,8 +19,8 @@ Report them privately through
 Include as much of the following as you can:
 
 - what kind of issue it is and what an attacker can achieve with it,
-- the affected component (the desktop player, the web build, or a specific
-  crate) and platform,
+- the affected component (the desktop player, the web build, the exporter, or a
+  specific crate) and platform,
 - the commit you tested,
 - step-by-step instructions to reproduce it.
 
@@ -30,6 +30,9 @@ Do not send a link to someone else's
 content: describe it, or attach the reduced case.
 
 ## Scope
+
+This policy covers the desktop player, the web build, the exporter, and the
+crates in this tree.
 
 Rufur runs untrusted SWF content, so issues where a SWF file or a web page can
 break out of the restrictions Rufur places on it are in scope.
