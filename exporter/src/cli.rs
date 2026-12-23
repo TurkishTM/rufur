@@ -126,3 +126,32 @@ pub struct Opt {
     #[clap(long, action, hide = true)]
     pub skip_unsupported: bool,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quality_defaults_to_high() {
+        let opt = Opt::parse_from(["exporter", "in.swf"]);
+        assert_eq!(opt.quality, StageQuality::High);
+    }
+
+    #[test]
+    fn quality_flag_sets_stage_quality() {
+        for (arg, expected) in [
+            ("low", StageQuality::Low),
+            ("medium", StageQuality::Medium),
+            ("high", StageQuality::High),
+            ("best", StageQuality::Best),
+        ] {
+            let opt = Opt::parse_from(["exporter", "in.swf", "--quality", arg]);
+            assert_eq!(opt.quality, expected, "--quality {arg}");
+        }
+    }
+
+    #[test]
+    fn quality_flag_rejects_unknown_value() {
+        assert!(parse_quality("ultra").is_err());
+    }
+}
