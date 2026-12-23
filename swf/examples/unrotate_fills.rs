@@ -7,8 +7,14 @@ fn main() {
     let data = std::fs::read(&input).expect("read");
     let buf = swf::decompress_swf(&data[..]).expect("decompress");
     let swf_file = swf::parse_swf(&buf).expect("parse");
-    let header = swf_file.header.clone();
-    let mut tags = swf_file.tags.clone();
+    let header = swf::Header {
+        compression: swf::Compression::None,
+        version: swf_file.header.version(),
+        stage_size: *swf_file.header.stage_size(),
+        frame_rate: swf_file.header.frame_rate(),
+        num_frames: swf_file.header.num_frames(),
+    };
+    let mut tags = swf_file.tags;
 
     let mut changed = 0;
     for tag in &mut tags {
