@@ -1,0 +1,58 @@
+name: Feature request
+description: Ask for behaviour Rufur does not have, or does not do the way Flash Player did.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for work on Rufur itself: the player, Arabic support,
+        rendering fidelity, the exporter, the tests.
+
+        A feature Ruffle does not have either is not a request for this
+        repository. Rufur carries Ruffle's code and fixes it; it does not
+        reimplement the emulator from nothing.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What is missing
+      description: The behaviour you want, described by what a movie would do rather than by how to implement it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: What needs it
+      description: The content, script or workflow that does not work without it, and what it does instead today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: done
+    attributes:
+      label: What done looks like
+      description: How someone else could check that it is done. For anything visual, that means a comparison against Flash Player 32 at a stated quality level.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you have tried
+      description: Workarounds, another player, an earlier version. Say if there is nothing.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before you submit
+      options:
+        - label: I read CONTRIBUTING.md, including how a change is tested and reviewed.
+          required: true
+        - label: This is about Rufur, not a request for the Ruffle project.
+          required: true
+        - label: I will discuss the approach in this issue before writing a pull request.
+          required: true

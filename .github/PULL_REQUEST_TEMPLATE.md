@@ -1,45 +1,44 @@
-## Description
-
 <!--
-Please explain the changes made within this PR and the context around them.
-Why did you make this change; does it add a feature, or fix a bug? Be sure to
-link to any content or issues that it affects!
-
-Please also remember that each commit message should describe its own changes
-too.
+Read CONTRIBUTING.md first. A pull request without a prior issue is closed
+without review, and so is one that was not built and run locally.
 -->
 
-## Testing
+## What changed, and why
 
-<!-- How can we test this PR? -->
+<!-- One change. If you found something else worth fixing, open an issue for it. -->
 
-<!--
-Please follow our [test guidelines](https://github.com/ruffle-rs/ruffle/blob/master/CONTRIBUTING.md#test-guidelines)
-to make a SWF test which should fail before this PR, and pass after it. This
-helps us protect against breaking your changes in the future.
+Closes #
 
-If applicable, add unit tests or web integration tests, but don't test SWF
-behavior with unit tests. Describe what you added!
+## How it was tested
 
-Note that in most cases, it's obligatory to add a SWF test for every
-observable change you make!
+<!-- The commands you ran and what they printed. Paste the output, do not describe it. -->
 
-If you need help with making tests, or do not believe this change is easily
-automatically testable, please describe how we can verify the changes ourselves.
-If there is real world content that we can test on, that helps a lot!
--->
+```
+cargo nextest run --profile ci --cargo-profile ci --workspace --locked --no-fail-fast -j 4 --features lzma,jpegxr,imgtests
+```
 
-<!--
-Note: do not mention how to run tests or how to format/lint the code, or that it
-was done as part of testing the PR; this is done automatically in CI.
--->
+<!-- The new test, and the output it gives without the change. A fix needs a test that fails before it. -->
+
+## Platforms
+
+<!-- Name each one you actually ran it on, and say which you did not. -->
+
+- [ ] Linux
+- [ ] Windows
+- [ ] macOS
+- [ ] Web
+- [ ] Not platform specific
 
 ## Checklist
 
-<!-- Please check the lines that are applicable. You do not need to check every box to open a PR. -->
-
-- [ ] I, a human, have self-reviewed this PR and fully understand the changes within.
-- [ ] I have [made or updated tests](https://github.com/ruffle-rs/ruffle/blob/master/CONTRIBUTING.md#test-guidelines) where possible.
-- [ ] All of my commits are properly scoped, compile successfully, and pass all tests.
-- [ ] This PR does not make sense to split up into smaller PRs.
-- [ ] An LLM was involved in the authoring of this code.
+- [ ] There is an issue for this, and the approach was agreed there.
+- [ ] This is one change. No unrelated cleanup, rename or reformatting in the diff.
+- [ ] I built it locally and ran the content that shows the problem.
+- [ ] I added a test that fails without this change and passes with it.
+- [ ] `cargo fmt --all -- --check` passes.
+- [ ] `cargo clippy --all --all-features --tests -- -D warnings` passes.
+- [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features` passes.
+- [ ] The test suite and the doctests pass with the feature list above.
+- [ ] Markdown is formatted (`panache format --check .`) if I touched any.
+- [ ] Dependencies are sorted and none are unused, if I touched them.
+- [ ] I can explain every line of this diff in my own words.
