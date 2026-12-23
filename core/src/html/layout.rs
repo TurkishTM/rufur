@@ -1117,6 +1117,13 @@ pub enum LayoutContent<'gc> {
         #[collect(require_static)]
         char_end_pos: Vec<Twips>,
 
+        /// The width the text draws at, which is what line layout advances by.
+        ///
+        /// This is not `char_end_pos.last()`: those are logical, unshaped advances (see above),
+        /// while shaping merges characters and narrows the drawn run.
+        #[collect(require_static)]
+        width: Twips,
+
         /// Whether this text should be underlined.
         underline: bool,
     },
@@ -1186,11 +1193,17 @@ impl<'gc> LayoutBox<'gc> {
         span: &TextSpan,
     ) -> Self {
         let params = EvalParameters::from_span(span);
+        // `char_end_pos` is indexed by LOGICAL position, and Flash reports character bounds from
+        // the unshaped advances: a character absorbed into a ligature for drawing still keeps its
+        // own width here. The drawing path shapes and reorders, so its callback order and its `x`
+        // are visual; this vector must not be built from it.
         let mut char_end_pos = Vec::with_capacity(end - start);
-
-        font_set.evaluate(text, params, |_, _, _, advance, x| {
-            char_end_pos.push(x + advance);
+        let mut logical_x = Twips::ZERO;
+        font_set.evaluate_logical(text, params, |_, _, _, advance, _| {
+            logical_x += advance;
+            char_end_pos.push(logical_x);
         });
+        let width = font_set.measure(text, params);
 
         Self {
             bounds: Default::default(),
@@ -1201,6 +1214,7 @@ impl<'gc> LayoutBox<'gc> {
                 font_set,
                 params,
                 char_end_pos,
+                width,
                 underline: span.style.underline,
             },
             last_in_line: false,
@@ -1331,9 +1345,7 @@ impl<'gc> LayoutBox<'gc> {
 
     pub fn text_width(&self) -> Twips {
         match &self.content {
-            LayoutContent::Text { char_end_pos, .. } => {
-                char_end_pos.last().copied().unwrap_or_default()
-            }
+            LayoutContent::Text { width, .. } => *width,
             _ => Twips::ZERO,
         }
     }

@@ -93,6 +93,36 @@ pub trait FontLike<'gc> {
         &self,
         text: &WStr, // TODO: take an `IntoIterator<Item=char>`, to not depend on string representation?
         params: EvalParameters,
+        glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
+    ) {
+        self.evaluate_with(text, params, true, glyph_func)
+    }
+
+    /// Evaluate this font in **logical** order, with unshaped advances.
+    ///
+    /// Unlike [`Self::evaluate`], this never shapes, reorders or merges characters: it reports
+    /// exactly one callback per character, in logical order, at increasing x. Flash derives
+    /// character bounds from these advances even where the renderer draws a single ligature glyph
+    /// for several characters, so layout geometry (`getCharBoundaries`, caret, selection) is built
+    /// from this and not from the drawing path.
+    fn evaluate_logical(
+        &self,
+        text: &WStr,
+        params: EvalParameters,
+        glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
+    ) {
+        self.evaluate_with(text, params, false, glyph_func)
+    }
+
+    /// The body of [`Self::evaluate`] and [`Self::evaluate_logical`].
+    ///
+    /// `shape` enables the display-time shaping and reordering of right-to-left device text.
+    #[doc(hidden)]
+    fn evaluate_with(
+        &self,
+        text: &WStr,
+        params: EvalParameters,
+        shape: bool,
         mut glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
     ) {
         let mut transform: Transform = Default::default();
@@ -180,7 +210,10 @@ pub trait FontLike<'gc> {
         // Device text containing Arabic or Hebrew is shaped and reordered for display: the glyph
         // pipeline below only knows how to draw one character after another, left to right.
         // Positions reported to `glyph_func` stay logical.
-        if self.font_type().is_device() && chars().any(|(_, c)| arabic_shaping::is_rtl_letter(c)) {
+        if shape
+            && self.font_type().is_device()
+            && chars().any(|(_, c)| arabic_shaping::is_rtl_letter(c))
+        {
             let logical: Vec<(usize, char)> = chars().collect();
             let text_chars: Vec<char> = logical.iter().map(|&(_, c)| c).collect();
             if let Some(display) = arabic_shaping::shape_for_display(&text_chars) {
