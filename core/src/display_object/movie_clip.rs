@@ -3878,8 +3878,15 @@ impl<'gc, 'a> MovieClipShared<'gc> {
         let is_bold = font_info.flags.contains(FontInfoFlag::IS_BOLD);
         let is_italic = font_info.flags.contains(FontInfoFlag::IS_ITALIC);
 
-        self.library_mut(context)
-            .register_font_name(character_id, font_name, is_bold, is_italic);
+        let gc_context = context.gc();
+        self.library_mut(context).register_font_name(
+            gc_context,
+            character_id,
+            font_name,
+            is_bold,
+            is_italic,
+            &font_info.code_table,
+        );
         Ok(())
     }
 
