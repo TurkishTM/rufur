@@ -114,7 +114,7 @@ fn window_title(content_name: &str, custom_title: Option<&str>) -> String {
     let name = custom_title
         .filter(|name| !name.trim().is_empty())
         .unwrap_or(content_name);
-    format!("Ruffle - {name}")
+    format!("{} - {name}", crate::RUFUR_NAME)
 }
 
 /// Represents a current Player and any associated state with that player,
@@ -582,18 +582,22 @@ impl<E: std::error::Error + 'static> FutureSpawner<E> for WinitExecutor {
 #[cfg(test)]
 mod tests {
     use super::window_title;
+    use crate::RUFUR_NAME;
 
     #[test]
     fn custom_window_title() {
         assert_eq!(
             window_title("viewer.swf", Some("Operations Console")),
-            "Ruffle - Operations Console"
+            format!("{RUFUR_NAME} - Operations Console")
         );
     }
 
     #[test]
     fn content_window_title() {
-        assert_eq!(window_title("viewer.swf", None), "Ruffle - viewer.swf");
+        assert_eq!(
+            window_title("viewer.swf", None),
+            format!("{RUFUR_NAME} - viewer.swf")
+        );
     }
 
     #[test]
@@ -601,7 +605,7 @@ mod tests {
         for name in ["", " \t\n", "\u{2003}"] {
             assert_eq!(
                 window_title("viewer.swf", Some(name)),
-                "Ruffle - viewer.swf"
+                format!("{RUFUR_NAME} - viewer.swf")
             );
         }
     }
@@ -611,7 +615,7 @@ mod tests {
         let name = "  Op\u{e9}rations \u{65e5}\u{672c}  ";
         assert_eq!(
             window_title("viewer.swf", Some(name)),
-            format!("Ruffle - {name}")
+            format!("{RUFUR_NAME} - {name}")
         );
     }
 }
