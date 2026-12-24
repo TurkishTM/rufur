@@ -49,3 +49,8 @@ Times are Cairo time (EET).
   a sector alone: documentation, security, logic, edge cases.
 - **19:32** - Improvements go through the red team at full strength before they
   land.
+
+## 24 December 2026
+
+- **09:27** - The forks this work created are no longer needed and are removed.
+  The work lives in this repository alone.
