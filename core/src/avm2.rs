@@ -519,6 +519,55 @@ impl<'gc> Avm2<'gc> {
         Ok(class_object)
     }
 
+    /// Describes where the name from a failed `SymbolClass` lookup can be found
+    /// among the ABC blocks that are loaded so far.
+    ///
+    /// `lookup_class_for_character` only searches the domain chain of the movie
+    /// that owns the symbol, which is what Flash Player searches. When that
+    /// lookup fails, this says whether the name is defined in this movie's
+    /// domain but not as a class, and how many of the other loaded ABC blocks
+    /// define the name at all.
+    pub fn describe_missing_symbol_class(
+        activation: &mut Activation<'_, 'gc>,
+        domain: Domain<'gc>,
+        name: AvmString<'gc>,
+    ) -> String {
+        let qname = QName::from_qualified_name(name, activation.context);
+        let multiname: Multiname<'gc> = qname.into();
+
+        if domain.get_defining_script(&multiname).is_some() {
+            return format!(
+                "class {name} is defined in this movie's application domain, but not as a class"
+            );
+        }
+
+        let mut domains: Vec<Domain<'gc>> = vec![
+            activation.avm2().playerglobals_domain(),
+            activation.avm2().stage_domain(),
+        ];
+        for movie in activation.context.library.known_movies() {
+            if let Some(other) = activation
+                .context
+                .library
+                .library_for_movie(movie)
+                .and_then(|library| library.try_avm2_domain())
+                && !domains.contains(&other)
+            {
+                domains.push(other);
+            }
+        }
+
+        let defining = domains
+            .iter()
+            .filter(|other| other.get_defining_script(&multiname).is_some())
+            .count();
+
+        format!(
+            "class {name} is not defined in this movie's application domain ({defining} of the {} other loaded ABC block(s) define it)",
+            domains.len()
+        )
+    }
+
     /// Load an ABC file embedded in a `DoAbc` or `DoAbc2` tag.
     pub fn do_abc(
         context: &mut UpdateContext<'gc>,
