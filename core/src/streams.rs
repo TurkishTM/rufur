@@ -409,8 +409,27 @@ impl<'gc> NetStream<'gc> {
         self.source().expected_length.set(None);
     }
 
-    pub fn report_error(self, _error: Error) {
-        // TODO: Report an `asyncError` to AVM1 or 2.
+    /// Tell script code that this stream's source could not be loaded.
+    ///
+    /// Flash Player does not leave content waiting for a status event that never
+    /// arrives: a stream whose source cannot be found reports
+    /// `NetStream.Play.StreamNotFound`, and any other failure reports
+    /// `NetStream.Play.Failed`. Both are errors, and both are reported here so a
+    /// movie that is waiting on this stream can react and keep advancing.
+    pub fn report_error(self, context: &mut UpdateContext<'gc>, error: Error) {
+        let code = match error {
+            // Flash Player says the stream was not found when the source is missing or
+            // could not be reached at all, and that playback failed for anything else
+            // (a server error, or a body that cannot be decoded).
+            Error::HttpNotOk(_, 404 | 410, _, _)
+            | Error::FetchError(_)
+            | Error::InvalidDomain(_) => "NetStream.Play.StreamNotFound",
+            _ => "NetStream.Play.Failed",
+        };
+
+        tracing::error!("NetStream load failed, reporting {code}: {error}");
+
+        self.trigger_status_event(context, [("code", code), ("level", "error")]);
     }
 
     pub fn bytes_loaded(self) -> usize {

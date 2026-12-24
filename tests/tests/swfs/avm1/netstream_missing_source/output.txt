@@ -1,0 +1,6 @@
+onStatus NetStream.Play.Start status
+frame 1
+onStatus NetStream.Play.StreamNotFound error
+unblocked
+frame 2
+frame 3
