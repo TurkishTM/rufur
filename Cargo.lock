@@ -1621,6 +1621,7 @@ dependencies = [
  "indicatif",
  "rayon",
  "ruffle_core",
+ "ruffle_render",
  "ruffle_render_wgpu",
  "walkdir",
 ]

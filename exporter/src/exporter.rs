@@ -16,6 +16,7 @@ use ruffle_render_wgpu::descriptors::Descriptors;
 
 use anyhow::Result;
 use anyhow::anyhow;
+use ruffle_render::quality::StageQuality;
 use ruffle_render_wgpu::target::TextureTarget;
 use ruffle_render_wgpu::wgpu;
 
@@ -30,6 +31,7 @@ pub struct Exporter {
     skipframes: u32,
     frames: FrameSelection,
     force_play: bool,
+    quality: StageQuality,
 }
 
 impl Exporter {
@@ -52,6 +54,7 @@ impl Exporter {
             skipframes: opt.skipframes,
             frames: opt.frames,
             force_play: opt.force_play,
+            quality: opt.quality,
         })
     }
 
@@ -80,6 +83,7 @@ impl Exporter {
                     .map_err(|e| anyhow!(e.to_string()))?,
             )
             .with_locale(DeterministicLocaleBackend::default())
+            .with_quality(self.quality)
             .with_movie(movie)
             .with_viewport_dimensions(width, height, self.size.scale)
             .build();
