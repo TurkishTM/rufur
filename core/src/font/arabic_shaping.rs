@@ -331,6 +331,10 @@ pub struct DisplayText {
     pub glyph_chars: Vec<Option<char>>,
     /// Logical positions in the order they are drawn, left to right.
     pub visual_order: Vec<usize>,
+    /// The bidi level of each logical position. An odd level is drawn right to
+    /// left, which is what the caret needs to know which side of a character it
+    /// sits on.
+    pub levels: Vec<u8>,
 }
 
 fn find<const N: usize>(table: &[(u32, [u32; N])], c: u32) -> Option<&[u32; N]> {
@@ -461,6 +465,7 @@ pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
     }
     let mut glyph_chars: Vec<Option<char>> = text.iter().map(|&c| Some(c)).collect();
     let mut visual_order = Vec::with_capacity(text.len());
+    let mut levels = vec![0u8; text.len()];
 
     // Paragraphs are separated by line breaks and reordered independently.
     let mut start = 0;
@@ -469,7 +474,14 @@ pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
             .iter()
             .position(|&c| c == '\n' || c == '\r')
             .map_or(text.len(), |p| start + p);
-        shape_paragraph(text, start, end, &mut glyph_chars, &mut visual_order);
+        shape_paragraph(
+            text,
+            start,
+            end,
+            &mut glyph_chars,
+            &mut visual_order,
+            &mut levels,
+        );
         if end < text.len() {
             visual_order.push(end);
         }
@@ -478,7 +490,14 @@ pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
     Some(DisplayText {
         glyph_chars,
         visual_order,
+        levels,
     })
+}
+
+/// The bidi level of every character, or `None` when the text has no
+/// right-to-left letter and needs no ordering at all.
+pub fn bidi_levels(text: &[char]) -> Option<Vec<u8>> {
+    shape_for_display(text).map(|display| display.levels)
 }
 
 fn join_kind(text: &[char], c: &Cluster) -> Join {
@@ -598,6 +617,7 @@ fn shape_paragraph(
     end: usize,
     glyph_chars: &mut [Option<char>],
     visual_order: &mut Vec<usize>,
+    char_levels: &mut [u8],
 ) {
     if start >= end {
         return;
@@ -818,6 +838,13 @@ fn shape_paragraph(
         end -= 1;
     }
     levels[end..].fill(paragraph_level);
+    // The levels are per cluster; the caller reads them per character, and every
+    // character of a cluster is drawn in the cluster's direction.
+    for (k, cluster) in clusters.iter().enumerate() {
+        for &index in &cluster.idx {
+            char_levels[index] = levels[k];
+        }
+    }
     // L4: mirrored characters at odd levels.
     for (k, c) in clusters.iter().enumerate() {
         if levels[k] % 2 == 1 {
@@ -1192,6 +1219,25 @@ mod tests {
         for (name, input, expected) in CASES {
             assert_eq!(drawn(input), *expected, "{name}");
         }
+    }
+
+    #[test]
+    fn levels_survive_a_run_edge_and_a_single_letter() {
+        // A right-to-left run followed by Latin. The first strong character is
+        // Arabic, so the paragraph sits at level 1: the space takes the embedding
+        // level rather than the level of the Latin beside it, and that Latin is
+        // then at level 2, above the run it follows.
+        let chars: Vec<char> = "\u{633}\u{644}\u{627}\u{645} cd".chars().collect();
+        let levels = bidi_levels(&chars).unwrap();
+        assert_eq!(&levels[..4], &[1, 1, 1, 1]);
+        assert_eq!(&levels[4..], &[1, 2, 2]);
+
+        // One right-to-left letter between two Latin ones: its two carets are
+        // the same distance apart either way, so only the level can say which
+        // side it starts on.
+        let chars: Vec<char> = "a \u{5d0} b".chars().collect();
+        let levels = bidi_levels(&chars).unwrap();
+        assert_eq!(levels, vec![0, 0, 1, 0, 0]);
     }
 
     #[test]

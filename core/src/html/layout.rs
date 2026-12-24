@@ -2,6 +2,7 @@
 pub mod context;
 
 use crate::drawing::Drawing;
+use crate::font::arabic_shaping;
 use crate::font::{DefaultFont, EvalParameters, Font, FontDescriptor, FontLike, FontSet, FontType};
 use crate::html::dimensions::{BoxBounds, Position, Size};
 use crate::html::layout::context::LayoutContext;
@@ -1128,6 +1129,10 @@ pub enum LayoutContent<'gc> {
         #[collect(require_static)]
         char_x: Vec<Twips>,
 
+        /// Whether each character is drawn right-to-left, read from the order
+        /// the characters are drawn in.
+        char_rtl: Vec<bool>,
+
         /// The width the text draws at, which is what line layout advances by.
         ///
         /// This is `char_end_pos.last()`: the advances are the ones the drawing
@@ -1226,6 +1231,24 @@ impl<'gc> LayoutBox<'gc> {
             char_end_pos.push(logical_x);
         }
         let width = char_end_pos.last().copied().unwrap_or_default();
+        // TODO: this runs the shaping pass a second time, because the font layer
+        // shapes the same text again to draw it. Layout runs on a text change or
+        // a reflow rather than per frame, so it is not paid for per frame; if it
+        // ever shows up in a profile, hand the levels back through `evaluate`'s
+        // callback instead.
+        //
+        // An odd level is drawn right to left. Reading the level keeps
+        // the answer to the character's own run, which positions alone cannot
+        // say at a run edge - a single right-to-left letter between two Latin
+        // ones occupies the same span either way.
+        let text_chars: Vec<char> = text
+            .chars()
+            .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+            .collect();
+        let char_rtl: Vec<bool> = arabic_shaping::bidi_levels(&text_chars)
+            .filter(|levels| levels.len() == offsets.len())
+            .map(|levels| levels.iter().map(|level| level % 2 == 1).collect())
+            .unwrap_or_else(|| vec![false; offsets.len()]);
 
         Self {
             bounds: Default::default(),
@@ -1237,6 +1260,7 @@ impl<'gc> LayoutBox<'gc> {
                 params,
                 char_end_pos,
                 char_x,
+                char_rtl,
                 width,
                 underline: span.style.underline,
             },
@@ -1395,34 +1419,6 @@ impl<'gc> LayoutBox<'gc> {
         char_x.get(relative_position).copied()
     }
 
-    /// The start of the nearest character drawn to the right of this one.
-    ///
-    /// Characters merged into a ligature sit at the same place, so they are
-    /// skipped: they say nothing about the direction of the run.
-    fn next_distinct_x(&self, relative_position: usize) -> Option<Twips> {
-        let LayoutContent::Text { char_x, .. } = &self.content else {
-            return None;
-        };
-        let start = *char_x.get(relative_position)?;
-        char_x[relative_position + 1..]
-            .iter()
-            .copied()
-            .find(|&x| x != start)
-    }
-
-    /// The start of the nearest character drawn to the left of this one.
-    fn previous_distinct_x(&self, relative_position: usize) -> Option<Twips> {
-        let LayoutContent::Text { char_x, .. } = &self.content else {
-            return None;
-        };
-        let start = *char_x.get(relative_position)?;
-        char_x[..relative_position]
-            .iter()
-            .rev()
-            .copied()
-            .find(|&x| x != start)
-    }
-
     /// Return x-axis char bounds of the given char relative to the whole layout.
     pub fn char_x_bounds(&self, position: usize) -> Option<(Twips, Twips)> {
         let relative_position = position.checked_sub(self.start())?;
@@ -1439,39 +1435,14 @@ impl<'gc> LayoutBox<'gc> {
     /// that faces the boundary: the right edge of the character before it, or
     /// the left edge of the character after it, whichever way the text runs.
     pub fn caret_x(&self, position: usize) -> Option<Twips> {
-        let LayoutContent::Text { char_x, .. } = &self.content else {
+        let LayoutContent::Text {
+            char_x, char_rtl, ..
+        } = &self.content
+        else {
             return None;
         };
-        let length = char_x.len();
-        if length == 0 {
-            return None;
-        }
-
-        if position == 0 {
-            // The start of the text is on the far side of the first character.
-            let start = char_x[0];
-            return Some(match self.next_distinct_x(0) {
-                Some(next) if next < start => start + self.char_advance(0)?,
-                _ => start,
-            });
-        }
-
-        if position >= length {
-            // The end of the text is on the far side of the last character.
-            let last = length - 1;
-            let start = char_x[last];
-            return Some(match self.previous_distinct_x(last) {
-                Some(previous) if previous > start => start,
-                _ => start + self.char_advance(last)?,
-            });
-        }
-
-        let start = char_x[position];
-        Some(if start > char_x[position - 1] {
-            start
-        } else {
-            start + self.char_advance(position)?
-        })
+        let advances = self.char_advances();
+        caret_x_from(char_x, &advances, char_rtl, position)
     }
 
     /// The logical boundary nearest a point, measured from the box's origin.
@@ -1481,47 +1452,154 @@ impl<'gc> LayoutBox<'gc> {
     /// of the positions [`Self::caret_x`] reports, so a click and the caret it
     /// produces always agree.
     pub fn index_at_x(&self, x: Twips) -> Option<usize> {
-        let LayoutContent::Text { char_x, .. } = &self.content else {
+        let LayoutContent::Text {
+            char_x, char_rtl, ..
+        } = &self.content
+        else {
             return None;
         };
-        let length = char_x.len();
-        if length == 0 {
-            return None;
-        }
-
-        let mut drawn: Vec<usize> = (0..length).collect();
-        drawn.sort_by_key(|&index| char_x[index]);
-
-        // A character with no width cannot hold a point; a character merged into
-        // a ligature has none.
-        let mut edge = self.caret_x(0)?;
-        let mut measured = false;
-        for index in drawn
-            .into_iter()
-            .filter(|&index| self.char_advance(index).unwrap_or_default() > Twips::ZERO)
-        {
-            measured = true;
-            let start = char_x[index];
-            let advance = self.char_advance(index)?;
-            if x < start {
-                break;
-            }
-            if x < start + advance {
-                let middle = start + advance / 2;
-                edge = if x < middle { start } else { start + advance };
-                break;
-            }
-            edge = start + advance;
-        }
-
-        if !measured {
-            // A font with no advances leaves no geometry to read: every point is
-            // past the text, so the caret goes to its end.
-            return Some(length);
-        }
-
-        (0..=length).find(|&position| self.caret_x(position) == Some(edge))
+        let advances = self.char_advances();
+        index_at_x_from(char_x, &advances, char_rtl, x)
     }
+
+    /// How far the caret moves past each character, in the logical order.
+    fn char_advances(&self) -> Vec<Twips> {
+        let length = match &self.content {
+            LayoutContent::Text { char_x, .. } => char_x.len(),
+            _ => return Vec::new(),
+        };
+        (0..length)
+            .map(|index| self.char_advance(index).unwrap_or_default())
+            .collect()
+    }
+}
+
+/// Where the caret for a position in the text is drawn.
+///
+/// The caret sits on the leading edge of the character that follows it: the left
+/// edge in a left-to-right run, the right edge in a right-to-left one. At the end
+/// of the text it sits on the trailing edge of the last character.
+fn caret_x_from(
+    char_x: &[Twips],
+    advances: &[Twips],
+    char_rtl: &[bool],
+    position: usize,
+) -> Option<Twips> {
+    let length = char_x.len();
+    if length == 0 || advances.len() != length || char_rtl.len() != length {
+        return None;
+    }
+    if position >= length {
+        let last = length - 1;
+        let start = char_x[last];
+        return Some(if char_rtl[last] {
+            start
+        } else {
+            start + advances[last]
+        });
+    }
+    let start = char_x[position];
+    Some(if char_rtl[position] {
+        start + advances[position]
+    } else {
+        start
+    })
+}
+
+/// The position a click belongs to.
+///
+/// Inside a character's cell the answer is the boundary the point is on: the
+/// left edge in the left half of the cell, the right edge in the right half.
+/// The boundary is a place, not a number, and the position whose caret is drawn
+/// there is the answer, so a click and the caret it produces always agree.
+///
+/// Two positions can share one caret, when a character has been absorbed into
+/// the glyph beside it, and then the shared edge is both the trailing side of
+/// one character and the leading side of the other. Clicking left of the shared
+/// edge is clicking past the character drawn there, so the later position wins;
+/// clicking right of it is clicking before that character, so the earlier one
+/// does.
+///
+/// A point past either end of the text has no cell under it and takes the
+/// nearest caret instead.
+fn index_at_x_from(
+    char_x: &[Twips],
+    advances: &[Twips],
+    char_rtl: &[bool],
+    x: Twips,
+) -> Option<usize> {
+    let length = char_x.len();
+    if length == 0 || advances.len() != length || char_rtl.len() != length {
+        return None;
+    }
+
+    // A font with no advances leaves no geometry to read: every character is
+    // drawn in the same place, so every point is past the text and the caret
+    // goes to its end. Without this, every caret edge collapses to one x, every
+    // position is equally near the click, and the tie-break picks the start of
+    // the text - which is where typed characters would then be inserted.
+    if advances.iter().all(|advance| *advance <= Twips::ZERO) {
+        return Some(length);
+    }
+
+    let caret_at = |position: usize| caret_x_from(char_x, advances, char_rtl, position);
+    let positions_at = |edge: Twips| -> Vec<usize> {
+        (0..=length)
+            .filter(|&position| caret_at(position) == Some(edge))
+            .collect()
+    };
+
+    // Among positions drawn at the same place, the one nearest the character
+    // that was clicked is the answer: with the alef absorbed into the lam-alef,
+    // three positions can share one caret, and only the character under the
+    // pointer says which of them the click meant.
+    let nearest_to = |x: Twips, clicked: Option<usize>, positions: Vec<usize>| -> Option<usize> {
+        let mut best: Option<(Twips, usize, usize)> = None;
+        for position in positions {
+            let Some(edge) = caret_at(position) else {
+                continue;
+            };
+            let distance = if edge > x { edge - x } else { x - edge };
+            let from_clicked = match clicked {
+                Some(clicked) => position.abs_diff(clicked),
+                None => 0,
+            };
+            let candidate = (distance, from_clicked, position);
+            match best {
+                Some((nearest, _, _)) if nearest < distance => {}
+                Some((nearest, from, _)) if nearest == distance && from <= from_clicked => {}
+                _ => best = Some(candidate),
+            }
+        }
+        best.map(|(_, _, position)| position)
+    };
+
+    let cell = (0..length).find(|&index| {
+        advances[index] > Twips::ZERO && char_x[index] <= x && x < char_x[index] + advances[index]
+    });
+
+    // A point past the ends of the text has no cell under it, and takes the
+    // nearest caret: the end of a left-to-right line, the start of a
+    // right-to-left one.
+    let Some(cell) = cell else {
+        return nearest_to(x, None, (0..=length).collect());
+    };
+
+    let start = char_x[cell];
+    let middle = start + advances[cell] / 2;
+    let edge = if x < middle {
+        start
+    } else {
+        start + advances[cell]
+    };
+
+    let positions = positions_at(edge);
+    if positions.is_empty() {
+        // The edge of a cell is not always a place a caret is drawn: the
+        // characters either side of it need not be neighbours in the text.
+        return nearest_to(x, Some(cell), (0..=length).collect());
+    }
+    nearest_to(x, Some(cell), positions)
 }
 
 pub struct LayoutMetrics {
@@ -1559,5 +1637,156 @@ impl<'layout, 'gc> Iterator for LayoutBoxIter<'layout, 'gc> {
                 return None;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod caret_tests {
+    use super::*;
+
+    /// The fixture numbers are pixels, the same unit [`click`] takes, so a
+    /// click cannot drift from the character it is compared with.
+    fn twips(values: &[i32]) -> Vec<Twips> {
+        values
+            .iter()
+            .copied()
+            .map(|value| Twips::from_pixels(value as f64))
+            .collect()
+    }
+
+    /// "ab " and then a right-to-left word drawn from its right edge inwards.
+    fn mixed() -> (Vec<Twips>, Vec<Twips>, Vec<bool>) {
+        let char_x = twips(&[2, 7, 12, 25, 20, 15, 10]);
+        let advances = twips(&[5, 5, 5, 5, 5, 5, 5]);
+        let char_rtl = vec![false, false, false, true, true, true, true];
+        (char_x, advances, char_rtl)
+    }
+
+    #[test]
+    fn the_caret_at_a_run_edge_is_on_the_side_its_run_starts_from() {
+        let (char_x, advances, char_rtl) = mixed();
+        // The first character of the right-to-left word starts at 25 and is drawn
+        // to the left of it, so its caret is at 30: the outer edge of the run.
+        assert_eq!(
+            caret_x_from(&char_x, &advances, &char_rtl, 3),
+            Some(Twips::from_pixels(30.0))
+        );
+        // The space before it belongs to the left-to-right run.
+        assert_eq!(
+            caret_x_from(&char_x, &advances, &char_rtl, 2),
+            Some(Twips::from_pixels(12.0))
+        );
+        assert_eq!(
+            caret_x_from(&char_x, &advances, &char_rtl, 7),
+            Some(Twips::from_pixels(10.0))
+        );
+    }
+
+    /// The word as the fixture draws it: meem at 2, lam-alef at 7, alef
+    /// absorbed, seen at 12.
+    fn word() -> (Vec<Twips>, Vec<Twips>, Vec<bool>) {
+        let char_x = twips(&[12, 7, 7, 2]);
+        let advances = twips(&[5, 5, 0, 5]);
+        let char_rtl = vec![true, true, true, true];
+        (char_x, advances, char_rtl)
+    }
+
+    fn click(char_x: &[Twips], advances: &[Twips], char_rtl: &[bool], x: f64) -> Option<usize> {
+        index_at_x_from(char_x, advances, char_rtl, Twips::from_pixels(x))
+    }
+
+    #[test]
+    fn the_word_gives_the_agreed_caret_table() {
+        let (char_x, advances, char_rtl) = word();
+        let edges: Vec<Twips> = (0..=4)
+            .map(|position| caret_x_from(&char_x, &advances, &char_rtl, position).unwrap())
+            .collect();
+        assert_eq!(edges, twips(&[17, 12, 7, 7, 2]));
+
+        assert_eq!(click(&char_x, &advances, &char_rtl, 0.0), Some(4));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 3.0), Some(4));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 6.0), Some(3));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 8.0), Some(2));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 13.0), Some(1));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 16.0), Some(0));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 100.0), Some(0));
+    }
+
+    #[test]
+    fn the_mixed_line_gives_the_agreed_caret_table() {
+        // "ab " then the word drawn from its right edge: the word starts at 17,
+        // not 12, and its first character is drawn furthest right.
+        // Cells: a 2..7, b 7..12, space 12..17, seen 17..22, lam 22..27, alef
+        // absorbed at 22, meem 27..32.
+        let char_x = twips(&[2, 7, 12, 27, 22, 22, 17]);
+        let advances = twips(&[5, 5, 5, 5, 5, 0, 5]);
+        let char_rtl = vec![false, false, false, true, true, true, true];
+        let edges: Vec<Twips> = (0..=7)
+            .map(|position| caret_x_from(&char_x, &advances, &char_rtl, position).unwrap())
+            .collect();
+        assert_eq!(edges, twips(&[2, 7, 12, 32, 27, 22, 22, 17]));
+
+        assert_eq!(click(&char_x, &advances, &char_rtl, 0.0), Some(0));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 3.0), Some(0));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 4.5), Some(1));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 10.0), Some(2));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 16.0), Some(7));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 18.0), Some(7));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 20.0), Some(6));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 25.0), Some(4));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 29.5), Some(3));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 100.0), Some(3));
+    }
+
+    #[test]
+    fn a_shared_caret_goes_to_the_position_nearest_the_clicked_character() {
+        // "ab " then the word drawn 17..32, then " cd": the alef absorbed into
+        // the lam-alef leaves positions 5 and 6 both drawn at 22, and the space
+        // that follows the run starts at 32, where the seen's caret already is.
+        let char_x = twips(&[2, 7, 12, 27, 22, 22, 17, 32, 37, 42]);
+        let advances = twips(&[5, 5, 5, 5, 5, 0, 5, 5, 5, 5]);
+        let char_rtl = vec![
+            false, false, false, true, true, true, true, false, false, false,
+        ];
+        let edges: Vec<Twips> = (0..=10)
+            .map(|position| caret_x_from(&char_x, &advances, &char_rtl, position).unwrap())
+            .collect();
+        assert_eq!(edges, twips(&[2, 7, 12, 32, 27, 22, 22, 32, 37, 42, 47]));
+
+        // Inside the meem, whose own left edge carries no caret: the nearest
+        // caret is shared by the alef and the meem, and the click is on the
+        // meem, so the answer is the position before it.
+        assert_eq!(click(&char_x, &advances, &char_rtl, 18.0), Some(6));
+        // Left of that shared caret, inside the lam: the position nearest the
+        // lam.
+        assert_eq!(click(&char_x, &advances, &char_rtl, 23.0), Some(5));
+        // The other shared caret, where the run meets the space: right of it is
+        // the space, left of it is the seen.
+        assert_eq!(click(&char_x, &advances, &char_rtl, 30.0), Some(3));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 34.0), Some(7));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 8.0), Some(1));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 100.0), Some(10));
+    }
+
+    #[test]
+    fn a_font_with_no_advances_puts_the_caret_at_the_end() {
+        // Every character at x=0 with no advance, as a device font that measures
+        // as zero does: there is no geometry to read, and the caret belongs
+        // after the last character.
+        let char_x = twips(&[0, 0, 0, 0]);
+        let advances = twips(&[0, 0, 0, 0]);
+        let char_rtl = vec![false, false, false, false];
+        assert_eq!(click(&char_x, &advances, &char_rtl, 0.0), Some(4));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 398.0), Some(4));
+    }
+
+    #[test]
+    fn latin_text_keeps_its_ends() {
+        let char_x = twips(&[2, 7, 12, 17]);
+        let advances = twips(&[5, 5, 5, 5]);
+        let char_rtl = vec![false, false, false, false];
+        assert_eq!(click(&char_x, &advances, &char_rtl, 3.0), Some(0));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 14.0), Some(2));
+        assert_eq!(click(&char_x, &advances, &char_rtl, 100.0), Some(4));
     }
 }
