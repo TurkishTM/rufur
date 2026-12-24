@@ -1,0 +1,13 @@
+cal_classic_latin = 64.4500
+cal_fte_latin = 50.9961
+both_beh_single_classic = 15.4500
+both_beh_single_fte = 16.0000
+both_beh3_classic = 46.4000
+both_beh3_fte = 28.0000
+both_beh3_zwnj_classic = 46.4000
+both_beh3_zwnj_fte = 48.0000
+both_salam_classic = 64.4500
+both_salam_fte = 44.0000
+both_salam_zwnj_classic = 64.4500
+both_salam_zwnj_fte = 65.0000
+done

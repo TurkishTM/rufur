@@ -42,8 +42,7 @@ size 20 (see `logs/classic_measure_and_art.txt`):
 - Noto Naskh Arabic, `"ببب"`: textWidth 46.40 = sum of three isolated beh advances (3 × 15.45 = 46.35,
   the 0.05 is per-glyph pixel rounding). Forcing isolated forms with ZWNJ gives 46.40 as well.
 - `"السلام"`: 64.45 = sum of isolated advances, ZWNJ version identical.
-- Same result for Noto Sans Arabic and DejaVu Sans, with `antiAliasType` NORMAL and ADVANCED,
-  and at SWF version 10 and 32 (byte-identical logs).
+- Same result for Noto Sans Arabic and DejaVu Sans, with `antiAliasType` NORMAL and ADVANCED.
 - A coarse pixel dump of the drawn field shows three separate isolated beh shapes, each with
   its own dot - not a connected run.
 
@@ -52,7 +51,10 @@ Shaping does exist in Flash Player 32, but in the other text engine. Via `flash.
 
 - FTE `"ببب"` = 28.0, while FTE `"ببب"` with ZWNJ = 48.0 (= 3 × 16.0 single beh). So FTE shapes
   and reports the shaped width; classic `TextField` reports 46.4 and never shapes.
-- FTE `"السلام"` = 44.0 vs 65.0 with ZWNJ.
+- FTE `"السلام"` = 44.0, classic `"السلام"` = 64.45, and FTE with ZWNJ forced = 65.0 - that last
+  one is FTE with its own shaping switched off, not the classic field.
+- The same Latin string measures differently in the two engines: `"Hello"` is 64.45 classic
+  against 50.9961 FTE. Absolute widths are comparable within one path, never across the two.
 
 So the patch's model - device text shaped, `textWidth` = shaped measure - is what FTE does, and
 the opposite of what classic `TextField` device text does. Issue #12's claim is the one Flash
@@ -82,7 +84,11 @@ agrees with.
 
 Scripts here: `build.sh` (compile any Test.as + set SWF version), `run2.sh` (run a SWF, capture
 the trace log), `build_real.sh` (font install + compile the real fixture), `compare_real.sh`
-(diff against the committed output).
+(diff against the committed output). Those four are the working scripts exactly as they were run
+on the recording box: they hardcode `/downloads/flash-reference` and expect the projector, `asc`
+and the extracted ABCs to be in place from earlier steps, so they are here as the record of how
+the numbers below were produced rather than as a portable entry point. `reproduce.sh` is the
+portable one.
 
 For a reproduction from a clean box, use `RECIPE.md` (numbered steps, exact commands, expected
 outputs) or `reproduce.sh`, which is the same thing as one script: `WORK=/tmp/x bash reproduce.sh`.
@@ -118,7 +124,15 @@ to its committed `output.txt`. A second run of the same SWF also produced a byte
   prints the trace, unprivileged.
 - `cleanroom_run.log` - a from-scratch run of `reproduce.sh` on an empty directory, about 30
   seconds, ending in the same trace.
-
-The probe fixtures, the raw logs from the measurement runs and the second trace at the fixture's
-`swf_version` stay with the lane that recorded them; `reproduce.sh` regenerates the trace this
-change depends on, so nothing here is taken on trust.
+- `build.sh`, `run2.sh`, `build_real.sh`, `compare_real.sh` - the working scripts, unedited, as
+  described above.
+- `logs/classic_vs_fte.txt` - the measurement behind the `flash.text.engine` numbers: the same
+  strings through FTE and through a classic `TextField`, plus the ZWNJ variants.
+- `logs/classic_measure_and_art.txt` - the measurement behind the claim that classic device-font
+  text never shapes: `textWidth`, `getLineMetrics` and a per-glyph pixel dump for each string, at
+  both anti-alias settings, for three fonts. Its first two lines are the projector's version and,
+  mislabelled, the SWF's byte length: the probe prints `root.loaderInfo.bytes.length` as
+  `swf_version`, so the log records no SWF version at all. Nothing here depends on one.
+- `probes/Test-classic.as` and `probes/Test-fte.as` - the probe sources those two logs were
+  produced from. They are not the fixture: the fixture's own `Test.as` is one directory up and is
+  what `real_fixture/output.flash.txt` was recorded from.
