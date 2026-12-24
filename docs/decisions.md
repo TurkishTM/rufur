@@ -46,7 +46,7 @@ Times are Cairo time (EET).
 - **18:05** - Work goes through the red team for sign-off, and whatever passes
   is submitted.
 - **19:11** - Five review stages and a red team of five agents, each one working
-  a sector alone: documentation, security, logic, edge cases.
+  a sector alone: documentation, security, logic, edge cases, regression.
 - **19:32** - Improvements go through the red team at full strength before they
   land.
 
