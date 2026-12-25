@@ -355,6 +355,11 @@ impl OpenDialog {
             .min_width(width)
             .max_width(width)
             .show(egui_ctx, |ui| {
+                // Nothing in the option sections may paint outside the dialog's
+                // frame: a control wider than its cell used to leave a clipped
+                // fragment floating beyond the edge.
+                let clip =
+                    egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), ui.clip_rect().y_range());
                 ui.vertical_centered_justified(|ui| {
                     Grid::new("open-file-options")
                         .num_columns(1)
@@ -370,7 +375,7 @@ impl OpenDialog {
                     text(locale, "network-settings"),
                 )
                 .show(ui, |ui| {
-                    is_valid &= self.network_settings(locale, ui, width);
+                    is_valid &= self.network_settings(locale, ui, width, clip);
                 });
 
                 crate::gui::widgets::rtl::collapsing_header(
@@ -378,7 +383,7 @@ impl OpenDialog {
                     text(locale, "player-settings"),
                 )
                 .show(ui, |ui| {
-                    self.player_settings(locale, ui, width);
+                    self.player_settings(locale, ui, width, clip);
                 });
 
                 crate::gui::widgets::rtl::collapsing_header(
@@ -386,7 +391,7 @@ impl OpenDialog {
                     text(locale, "movie-parameters"),
                 )
                 .show(ui, |ui| {
-                    self.movie_parameters(locale, ui, width);
+                    self.movie_parameters(locale, ui, width, clip);
                 });
 
                 ui.horizontal(|ui| {
@@ -409,7 +414,9 @@ impl OpenDialog {
         locale: &LanguageIdentifier,
         ui: &mut Ui,
         window_width: f32,
+        clip: egui::Rect,
     ) -> bool {
+        ui.set_clip_rect(clip);
         let mut is_valid = true;
 
         let layout = section_rows(ui, locale, window_width);
@@ -475,7 +482,14 @@ impl OpenDialog {
         is_valid
     }
 
-    fn player_settings(&mut self, locale: &LanguageIdentifier, ui: &mut Ui, window_width: f32) {
+    fn player_settings(
+        &mut self,
+        locale: &LanguageIdentifier,
+        ui: &mut Ui,
+        window_width: f32,
+        clip: egui::Rect,
+    ) {
+        ui.set_clip_rect(clip);
         let layout = section_rows(ui, locale, window_width);
         let gap = if layout.rtl { 8.0 } else { 40.0 };
         Grid::new("open-file-player-options")
@@ -573,7 +587,14 @@ impl OpenDialog {
             });
     }
 
-    fn movie_parameters(&mut self, locale: &LanguageIdentifier, ui: &mut Ui, window_width: f32) {
+    fn movie_parameters(
+        &mut self,
+        locale: &LanguageIdentifier,
+        ui: &mut Ui,
+        window_width: f32,
+        clip: egui::Rect,
+    ) {
+        ui.set_clip_rect(clip);
         ui.horizontal(|ui| {
             if ui
                 .button(text(locale, "open-dialog-add-parameter"))
