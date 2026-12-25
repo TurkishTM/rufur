@@ -1,3 +1,5 @@
+![Rufur](docs/images/rufur-header.png)
+
 # Rufur
 
 Rufur is a Flash Player replacement, built from [Ruffle](https://ruffle.rs).

@@ -16,10 +16,12 @@ pub fn show_about_dialog(locale: &LanguageIdentifier, egui_ctx: &egui::Context) 
         .open(&mut keep_open)
         .show(egui_ctx, |ui| {
             ui.vertical_centered(|ui| {
-                ui.add(
-                    Image::new(egui::include_image!("../../../assets/about_logo.png"))
-                        .max_width(350.0),
-                );
+                let logo = if locale.language.as_str() == "ar" {
+                    egui::include_image!("../../../assets/about_logo_ar.png")
+                } else {
+                    egui::include_image!("../../../assets/about_logo.png")
+                };
+                ui.add(Image::new(logo).max_width(350.0));
                 Grid::new("about_ruffle_version_info")
                     .striped(true)
                     .show(ui, |ui| {
