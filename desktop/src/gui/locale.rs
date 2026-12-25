@@ -35,6 +35,74 @@ pub fn is_rtl(locale: &LanguageIdentifier) -> bool {
     locale.character_direction() == unic_langid::CharacterDirection::RTL
 }
 
+/// Arabic-script code points. A run of anything else inside a translated
+/// string is what the shaper can strand at the wrong end of the line.
+fn is_arabic(c: char) -> bool {
+    matches!(c as u32,
+        0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF |
+        0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
+}
+
+fn has_latin(s: &str) -> bool {
+    s.chars().any(|c| c.is_ascii_alphanumeric())
+}
+
+/// Wrap the parts of a right-to-left string that are not Arabic in bidi
+/// isolates (U+2068 FSI, U+2069 PDI).
+///
+/// epaint lays out one text buffer with one direction guess, so a Latin run
+/// inside an Arabic string gets stranded at the wrong end and a parenthesised
+/// group is torn apart: "مرتفع (مثل GPU)" came out as "( مثل ) مرتفع GPU".
+/// An isolate marks the run as self-contained, and unicode-bidi (which does the
+/// reordering here) keeps it in one piece and in place. Parentheses go inside
+/// the isolate with their contents so the pair is never split.
+///
+/// Strings that are all one direction are returned untouched.
+fn isolate_latin_runs(text: Cow<'static, str>) -> Cow<'static, str> {
+    let s = text.as_ref();
+    if !s.chars().any(is_arabic) || !has_latin(s) {
+        return text;
+    }
+
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '(' {
+            // A parenthetical that carries Latin text is isolated whole.
+            if let Some(end) = (i + 1..chars.len()).find(|&j| chars[j] == ')') {
+                let group: String = chars[i..=end].iter().collect();
+                if has_latin(&group) {
+                    out.push('\u{2068}');
+                    out.push_str(&group);
+                    out.push('\u{2069}');
+                    i = end + 1;
+                    continue;
+                }
+            }
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        if c.is_ascii_alphanumeric() {
+            let start = i;
+            while i < chars.len()
+                && (chars[i].is_ascii_alphanumeric() || matches!(chars[i], '.' | '_' | '-'))
+            {
+                i += 1;
+            }
+            out.push('\u{2068}');
+            out.extend(&chars[start..i]);
+            out.push('\u{2069}');
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    Cow::Owned(out)
+}
+
 pub fn text<'a>(locale: &LanguageIdentifier, id: &'a str) -> Cow<'a, str> {
     let text = TEXTS
         .try_lookup(locale, id)
@@ -43,6 +111,7 @@ pub fn text<'a>(locale: &LanguageIdentifier, id: &'a str) -> Cow<'a, str> {
             tracing::error!("Unknown desktop text id '{id}'");
             Cow::Owned(id.to_string())
         });
+    let text = isolate_latin_runs(text);
     reorder_bidi(locale, text)
 }
 
