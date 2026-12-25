@@ -18,13 +18,11 @@ static_loader! {
 /// be emitted in the order the title bar will draw them, which for a
 /// right-to-left locale is the reverse of the logical order.
 pub fn title_text(locale: &LanguageIdentifier, id: &str) -> String {
-    let localized = text(locale, id).into_owned();
-    if !is_rtl(locale) {
-        return localized;
-    }
-    let mut words: Vec<&str> = localized.split_whitespace().collect();
-    words.reverse();
-    words.join(" ")
+    // The title bar draws its text through the same left-to-right layout as a
+    // label, and text() already hands it the visual word order, so there is
+    // nothing extra to do here. This stays as a named entry point because
+    // callers ask for a title, not because a title needs different handling.
+    text(locale, id).into_owned()
 }
 
 /// Whether the given locale is written right to left.
@@ -120,6 +118,10 @@ pub fn optional_text(locale: &LanguageIdentifier, id: &str) -> Option<String> {
         .lookup_single_language::<&str>(locale, id, None)
         .inspect_err(|e| tracing::trace!("Error looking up text: {e}"))
         .ok()
+        // The same ordering every other label gets: this returns text that is
+        // drawn, so it has to be in visual order like the rest.
+        .map(|s| isolate_latin_runs(Cow::Owned(s)))
+        .map(|s| reorder_bidi(locale, s).into_owned())
 }
 
 pub fn available_languages() -> Vec<&'static LanguageIdentifier> {
@@ -133,13 +135,16 @@ pub fn text_with_args(
     id: &'static str,
     args: &HashMap<Cow<'static, str>, FluentValue>,
 ) -> Cow<'static, str> {
-    TEXTS
+    let text = TEXTS
         .try_lookup_with_args(locale, id, args)
         .map(Cow::Owned)
         .unwrap_or_else(|| {
             tracing::error!("Unknown desktop text id '{id}'");
             Cow::Borrowed(id)
-        })
+        });
+    // Same as text(): this string is drawn, so it needs the same ordering.
+    let text = isolate_latin_runs(text);
+    reorder_bidi(locale, text)
 }
 
 /// Reorder BiDi text so that RTL text runs are reversed.
@@ -163,7 +168,7 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
     // At this point we know something has to be reversed.
     let mut reordered_text = String::with_capacity(text.len());
     for para in &bidi_info.paragraphs {
-        let (_levels, runs) = bidi_info.visual_runs(para, para.range.clone());
+        let (levels, runs) = bidi_info.visual_runs(para, para.range.clone());
         // Runs are emitted in visual order, but each run keeps its logical
         // character order: the shaper (harfrust, via epaint) applies the Arabic
         // joining rules and returns glyphs in visual order itself. Reversing
@@ -179,6 +184,23 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
             if part.is_empty() {
                 continue;
             }
+            // A right-to-left run that holds several words still comes out in
+            // logical order, because epaint lays a run out left to right and the
+            // run is the unit it reorders. The words therefore have to be handed
+            // over in the order the line reads, or every multi-word Arabic label
+            // shows its words back to front. A run that carries an isolate is
+            // left alone: isolate_latin_runs built it and it already has its own
+            // order.
+            let reversed;
+            let part = if levels.get(run.start).is_some_and(|level| level.is_rtl())
+                && !part.contains('\u{2068}')
+                && !part.contains('\u{2069}')
+            {
+                reversed = part.split_whitespace().rev().collect::<Vec<_>>().join(" ");
+                reversed.as_str()
+            } else {
+                part
+            };
             // Never put a space between a bracket and the Latin run it holds:
             // in visual order the closing bracket comes before its contents,
             // so "(مثل GPU)" would otherwise come out as "( مثل GPU )".
