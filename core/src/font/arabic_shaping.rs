@@ -428,6 +428,119 @@ fn bidi_class(ch: char) -> Bidi {
     }
 }
 
+/// this table neither mirror nor pair.
+const MIRRORED: &[(char, char, bool)] = &[
+    ('(', ')', true),
+    ('[', ']', true),
+    ('{', '}', true),
+    ('\u{ab}', '\u{bb}', true),
+    ('<', '>', false),
+];
+
+/// A mirrored character's partner, whether it opens the pair, and whether the pair takes part in N0.
+fn mirrored(c: char) -> Option<(char, bool, bool)> {
+    MIRRORED
+        .iter()
+        .find_map(|&(open, close, paired)| match (c == open, c == close) {
+            (true, _) => Some((close, true, paired)),
+            (_, true) => Some((open, false, paired)),
+            _ => None,
+        })
+}
+
+/// For a bracket character: whether it opens a pair, and the bracket it pairs with.
+///
+/// Only the pairs Unicode gives a `Bidi_Paired_Bracket` count; `<` and `>` mirror without pairing.
+fn bracket_partner(c: char) -> Option<(bool, char)> {
+    mirrored(c)
+        .filter(|&(_, _, paired)| paired)
+        .map(|(partner, opens, _)| (opens, partner))
+}
+
+/// BD16: the bracket pairs of a line as (opening, closing) cluster indices, in the logical order of
+/// their opening brackets.
+fn bracket_pairs(text: &[char], clusters: &[Cluster]) -> Vec<(usize, usize)> {
+    // BD16 stops pairing once the stack is 63 deep.
+    const MAX_DEPTH: usize = 63;
+    // (cluster index, the closing bracket that opening bracket is waiting for)
+    let mut stack: Vec<(usize, char)> = Vec::new();
+    let mut pairs = Vec::new();
+    for (k, cluster) in clusters.iter().enumerate() {
+        let c = text[cluster.idx[0]];
+        let Some((is_open, partner)) = bracket_partner(c) else {
+            continue;
+        };
+        if is_open {
+            if stack.len() == MAX_DEPTH {
+                break;
+            }
+            stack.push((k, partner));
+        } else if let Some(pos) = stack.iter().rposition(|&(_, wanted)| wanted == c) {
+            // A closing bracket pairs with the nearest unmatched opening bracket of its own kind;
+            // anything opened after that one stays unmatched.
+            pairs.push((stack[pos].0, k));
+            stack.truncate(pos);
+        }
+    }
+    pairs.sort_unstable();
+    pairs
+}
+
+/// The strong direction a resolved type carries for N0: L and R are themselves, and EN and AN
+/// count as R, as N0 requires. Everything else is not strong.
+fn strong_direction(b: Bidi) -> Option<Bidi> {
+    match b {
+        Bidi::L => Some(Bidi::L),
+        Bidi::R | Bidi::EN | Bidi::AN => Some(Bidi::R),
+        _ => None,
+    }
+}
+
+/// UAX #9 N0: both brackets of a pair take one direction, so they mirror and reorder together
+/// instead of being resolved as two independent neutrals.
+///
+/// `embedding` is the embedding direction. This module resolves a line at a single level, so the
+/// paragraph direction doubles as the embedding direction. A mark that follows a bracket shares its
+/// cluster, so it takes the bracket's resolved direction with it (N0's NSM rule).
+fn resolve_bracket_pairs(text: &[char], clusters: &[Cluster], embedding: Bidi, t: &mut [Bidi]) {
+    for (open, close) in bracket_pairs(text, clusters) {
+        let mut matching_inside = false;
+        let mut opposite_inside = false;
+        for &b in &t[open + 1..close] {
+            match strong_direction(b) {
+                Some(d) if d == embedding => matching_inside = true,
+                Some(_) => opposite_inside = true,
+                None => {}
+            }
+        }
+        let resolved = if matching_inside {
+            // N0 1: a strong type matching the embedding direction settles the pair.
+            Some(embedding)
+        } else if opposite_inside {
+            // N0 2: everything strong inside is opposite the embedding direction, so the pair
+            // follows the established context: the first strong type before the opening bracket,
+            // sos if there is none. That context is one of the two directions, and N0 sets the
+            // pair to it either way (to the context itself when it is opposite, and to the
+            // embedding direction when it is not), so it is simply the context.
+            Some(
+                t[..open]
+                    .iter()
+                    .rev()
+                    .find_map(|&b| strong_direction(b))
+                    .unwrap_or(embedding),
+            )
+        } else {
+            // N0 3: nothing strong inside. Leave the pair to N1 and N2, which resolve both
+            // brackets to the same level anyway.
+            None
+        };
+        if let Some(direction) = resolved {
+            t[open] = direction;
+            t[close] = direction;
+        }
+    }
+}
+
 /// The clusters of `text[start..end]`: each base character with the combining marks that follow it,
 /// and a lam with a following alef merged into one, with the alef's position kept. Positions are
 /// indices into the whole of `text`.
@@ -596,6 +709,8 @@ fn resolve_levels(text: &[char], clusters: &[Cluster]) -> Vec<u8> {
             _ => {}
         }
     }
+    // N0
+    resolve_bracket_pairs(text, clusters, sos, &mut t);
     // N1, N2
     let strongish = |b: Bidi| match b {
         Bidi::R | Bidi::EN | Bidi::AN => Some(Bidi::R),
@@ -809,6 +924,46 @@ mod tests {
             levels("\u{633}\u{644}\u{627}\u{645}\u{60C} \u{639}\u{644}\u{64A}\u{643}\u{645}"),
             vec![1; 11]
         );
+    }
+
+    #[test]
+    fn a_bracket_pair_takes_the_direction_of_the_run_it_sits_in() {
+        // N0: the enclosed Arabic matches the embedding direction, so both brackets are
+        // right-to-left and the pair does not split the run.
+        assert_eq!(
+            levels("\u{633}\u{644}\u{627}\u{645} (\u{639}\u{644}\u{64A}) \u{643}\u{645}"),
+            vec![1; 13]
+        );
+        assert_eq!(
+            levels("\u{ab}\u{633}\u{644}\u{627}\u{645}\u{bb}"),
+            vec![1; 6]
+        );
+        // A pair in a Latin paragraph takes the embedding direction, so the brackets stay
+        // left-to-right around the right-to-left word inside them.
+        assert_eq!(
+            levels("a (\u{633}\u{644}\u{627}\u{645}) b"),
+            vec![0, 0, 0, 1, 1, 1, 1, 0, 0, 0]
+        );
+        // Latin inside a right-to-left run: the context before the bracket matches the embedding
+        // direction, so the pair takes it and the Latin sits at level 2.
+        assert_eq!(
+            levels("\u{633}\u{644}\u{627}\u{645} (abc) \u{639}\u{644}\u{64a}"),
+            vec![1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1]
+        );
+    }
+
+    #[test]
+    fn a_bracket_pairs_only_with_its_own_kind() {
+        // BD16 pairs a closing bracket with the nearest unmatched opening bracket of the same
+        // kind, so a square bracket after a parenthesis is not a pair: both stay neutrals, which
+        // N1 resolves to the run direction.
+        assert_eq!(
+            levels("\u{633}\u{644}\u{627}\u{645} (\u{639}\u{644}\u{64A}] x"),
+            vec![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2]
+        );
+        // A bracket with no partner is a neutral too.
+        assert_eq!(levels("(\u{633}\u{644}\u{627}\u{645}"), vec![1; 5]);
+        assert_eq!(levels("\u{633}\u{644}\u{627}\u{645})"), vec![1; 5]);
     }
 
     #[test]
