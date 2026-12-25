@@ -335,6 +335,8 @@ pub struct DisplayText {
     pub glyph_chars: Vec<Option<char>>,
     /// Logical positions in the order they are drawn, left to right.
     pub visual_order: Vec<usize>,
+    /// The bidi level of each logical position. An odd level is drawn right to left.
+    pub levels: Vec<u8>,
 }
 
 /// A base character with the combining marks that follow it, as logical positions.
@@ -387,6 +389,42 @@ pub(super) fn is_rtl_letter(c: char) -> bool {
         _ if is_mark(c) => false,
         0x0600..=0x08FF | 0x05D0..=0x05EA => true,
         _ => false,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Bidi {
+    L,
+    R,
+    AL,
+    EN,
+    AN,
+    ES,
+    ET,
+    CS,
+    #[allow(clippy::upper_case_acronyms)]
+    NSM,
+    WS,
+    ON,
+}
+
+fn bidi_class(ch: char) -> Bidi {
+    match ch {
+        _ if is_mark(ch as u32) => Bidi::NSM,
+        '0'..='9' => Bidi::EN,
+        '\u{0660}'..='\u{0669}' | '\u{066B}'..='\u{066C}' => Bidi::AN,
+        '\u{06F0}'..='\u{06F9}' => Bidi::EN,
+        '\u{05D0}'..='\u{05EA}' => Bidi::R,
+        '+' | '-' => Bidi::ES,
+        ',' | '.' | '/' | ':' | '\u{060C}' => Bidi::CS,
+        '#' | '$' | '%' | '\u{A2}' | '\u{A3}' | '\u{A5}' | '\u{B0}' | '\u{2030}' | '\u{066A}' => {
+            Bidi::ET
+        }
+        ' ' | '\t' | '\u{A0}' | '\u{3000}' => Bidi::WS,
+        // Arabic, Syriac, NKo, Samaritan, Mandaic and Syriac Supplement are all AL or R.
+        '\u{0600}'..='\u{08FF}' => Bidi::AL,
+        c if c.is_alphabetic() => Bidi::L,
+        _ => Bidi::ON,
     }
 }
 
@@ -476,6 +514,154 @@ fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<ch
     }
 }
 
+/// Resolve the bidi level of each cluster: the paragraph direction from the first strong
+/// character, then W1-W7, N1-N2, I1-I2 and L1 in that order. An odd level is drawn right to left.
+fn resolve_levels(text: &[char], clusters: &[Cluster]) -> Vec<u8> {
+    let n = clusters.len();
+    let mut t: Vec<Bidi> = clusters
+        .iter()
+        .map(|c| bidi_class(text[c.idx[0]]))
+        .collect();
+    let base_rtl = t
+        .iter()
+        .find_map(|&b| match b {
+            Bidi::R | Bidi::AL => Some(true),
+            Bidi::L => Some(false),
+            _ => None,
+        })
+        .unwrap_or(false);
+    let sos = if base_rtl { Bidi::R } else { Bidi::L };
+    // W1
+    let mut prev = sos;
+    for x in t.iter_mut() {
+        if *x == Bidi::NSM {
+            *x = prev;
+        }
+        prev = *x;
+    }
+    // W2
+    let mut last = sos;
+    for x in t.iter_mut() {
+        match *x {
+            Bidi::L | Bidi::R | Bidi::AL => last = *x,
+            Bidi::EN if last == Bidi::AL => *x = Bidi::AN,
+            _ => {}
+        }
+    }
+    // W3
+    for x in t.iter_mut() {
+        if *x == Bidi::AL {
+            *x = Bidi::R;
+        }
+    }
+    // W4
+    for i in 1..n.saturating_sub(1) {
+        if t[i] == Bidi::ES && t[i - 1] == Bidi::EN && t[i + 1] == Bidi::EN {
+            t[i] = Bidi::EN;
+        } else if t[i] == Bidi::CS
+            && t[i - 1] == t[i + 1]
+            && matches!(t[i - 1], Bidi::EN | Bidi::AN)
+        {
+            t[i] = t[i - 1];
+        }
+    }
+    // W5
+    let mut i = 0;
+    while i < n {
+        if t[i] == Bidi::ET {
+            let mut j = i;
+            while j < n && t[j] == Bidi::ET {
+                j += 1;
+            }
+            if (i > 0 && t[i - 1] == Bidi::EN) || (j < n && t[j] == Bidi::EN) {
+                t[i..j].fill(Bidi::EN);
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    // W6
+    for x in t.iter_mut() {
+        if matches!(*x, Bidi::ES | Bidi::ET | Bidi::CS) {
+            *x = Bidi::ON;
+        }
+    }
+    // W7
+    let mut last = sos;
+    for x in t.iter_mut() {
+        match *x {
+            Bidi::L | Bidi::R => last = *x,
+            Bidi::EN if last == Bidi::L => *x = Bidi::L,
+            _ => {}
+        }
+    }
+    // N1, N2
+    let strongish = |b: Bidi| match b {
+        Bidi::R | Bidi::EN | Bidi::AN => Some(Bidi::R),
+        Bidi::L => Some(Bidi::L),
+        _ => None,
+    };
+    let embedding = sos;
+    let mut i = 0;
+    while i < n {
+        if matches!(t[i], Bidi::WS | Bidi::ON) {
+            let mut j = i;
+            while j < n && matches!(t[j], Bidi::WS | Bidi::ON) {
+                j += 1;
+            }
+            let before = if i > 0 {
+                strongish(t[i - 1])
+            } else {
+                strongish(sos)
+            };
+            let after = if j < n {
+                strongish(t[j])
+            } else {
+                strongish(sos)
+            };
+            let d = match (before, after) {
+                (Some(a), Some(b)) if a == b => a,
+                _ => embedding,
+            };
+            t[i..j].fill(d);
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    // I1, I2
+    let mut levels: Vec<u8> = t
+        .iter()
+        .map(|&b| {
+            if !base_rtl {
+                match b {
+                    Bidi::L => 0,
+                    Bidi::R => 1,
+                    _ => 2,
+                }
+            } else if b == Bidi::R {
+                1
+            } else {
+                2
+            }
+        })
+        .collect();
+    // L1: trailing whitespace sits at the paragraph level, so it stays at the visual end of the line
+    // instead of being pulled into the last run. The original types are used here, not the resolved
+    // ones; `\t` is classified as whitespace above, which is where L1 puts segment separators too.
+    // At a single embedding level, N1 and N2 already resolve a trailing whitespace run to the
+    // embedding direction, so this reset reproduces their result instead of changing it. It is kept
+    // explicit so the guarantee does not depend on that coincidence.
+    let paragraph_level = if base_rtl { 1 } else { 0 };
+    let mut end = n;
+    while end > 0 && bidi_class(text[clusters[end - 1].idx[0]]) == Bidi::WS {
+        end -= 1;
+    }
+    levels[end..].fill(paragraph_level);
+    levels
+}
+
 /// Shape `text` for left-to-right drawing. Returns `None` when there is nothing to do: no Arabic or
 /// Hebrew letter, or the text already contains presentation forms (so shaping twice is harmless).
 pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
@@ -486,10 +672,19 @@ pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
         return None;
     }
     let mut glyph_chars: Vec<Option<char>> = text.iter().map(|&c| Some(c)).collect();
-    apply_forms(text, &clusters(text, 0, text.len()), &mut glyph_chars);
+    let clusters = clusters(text, 0, text.len());
+    apply_forms(text, &clusters, &mut glyph_chars);
+    let levels = resolve_levels(text, &clusters);
+    let mut char_levels = vec![0u8; text.len()];
+    for (k, cluster) in clusters.iter().enumerate() {
+        for &index in &cluster.idx {
+            char_levels[index] = levels[k];
+        }
+    }
     Some(DisplayText {
         glyph_chars,
         visual_order: (0..text.len()).collect(),
+        levels: char_levels,
     })
 }
 
@@ -562,6 +757,68 @@ mod tests {
         );
         // At the start of a word the lam is not joined on its right, so the ligature is isolated.
         assert_eq!(forms("\u{644}\u{627}"), vec![Some('\u{fefb}'), None]);
+    }
+
+    /// The bidi level of each logical position.
+    fn levels(text: &str) -> Vec<u8> {
+        let chars: Vec<char> = text.chars().collect();
+        shape_for_display(&chars)
+            .map(|d| d.levels)
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_paragraph_direction_comes_from_the_first_strong_character() {
+        assert_eq!(levels("\u{633}\u{644}\u{627}\u{645}"), vec![1, 1, 1, 1]);
+        assert_eq!(
+            levels("ab \u{633}\u{644}\u{627}\u{645}"),
+            vec![0, 0, 0, 1, 1, 1, 1]
+        );
+        assert!(levels("abc").is_empty(), "latin is not shaped at all");
+    }
+
+    #[test]
+    fn a_mark_takes_the_direction_of_its_base() {
+        // W1: a nonspacing mark takes the type of the character before it, so a fatha inside an
+        // Arabic word sits at the same level as the letters either side of it.
+        assert_eq!(
+            levels("\u{633}\u{64E}\u{644}\u{627}\u{645}"),
+            vec![1, 1, 1, 1, 1]
+        );
+    }
+
+    #[test]
+    fn numbers_inside_a_right_to_left_run_sit_at_level_two() {
+        // I1: a European number in a right-to-left paragraph takes level 2, and an Arabic number
+        // does the same.
+        assert_eq!(
+            levels("\u{633}\u{644}\u{627}\u{645} 123"),
+            vec![1, 1, 1, 1, 1, 2, 2, 2]
+        );
+        assert_eq!(
+            levels("\u{633}\u{644}\u{627}\u{645}\u{661}\u{662}\u{663}"),
+            vec![1, 1, 1, 1, 2, 2, 2]
+        );
+    }
+
+    #[test]
+    fn punctuation_between_arabic_takes_the_run_direction() {
+        // N1: a comma between two right-to-left characters resolves to right-to-left, and so does
+        // the space after it.
+        assert_eq!(
+            levels("\u{633}\u{644}\u{627}\u{645}\u{60C} \u{639}\u{644}\u{64A}\u{643}\u{645}"),
+            vec![1; 11]
+        );
+    }
+
+    #[test]
+    fn trailing_whitespace_stays_at_the_paragraph_level() {
+        // L1: trailing whitespace takes the paragraph level, so it stays at the visual end of the
+        // line instead of being pulled into the last run.
+        assert_eq!(
+            levels("ab \u{633}\u{644}\u{627}\u{645} "),
+            vec![0, 0, 0, 1, 1, 1, 1, 0]
+        );
     }
 
     #[test]
