@@ -111,15 +111,81 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
     }
 
     if level.is_rtl() {
-        // Arabic letterforms fill the em box, so the stock space advance (4 px
-        // at the UI font size) reads as no gap at all next to letter gaps of
-        // 1-3 px. Use a double space: both are real, breakable spaces, so
-        // wrapping still works, and the gap comes out at 8 px, which is wider
-        // than the widest letter gap by a clear margin.
-        return reordered_text.replace(' ', "  ").into();
+        return widen_arabic_word_gaps(&reordered_text).into();
     }
 
     reordered_text.into()
+}
+
+/// Whether the character belongs to an Arabic script block.
+fn is_arabic_letter(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF
+    )
+}
+
+/// Open the word gap between two Arabic words.
+///
+/// Arabic letterforms fill the em box, so the stock space advance (4 px at the
+/// UI font size) reads as no gap at all next to letter gaps of 1-3 px and two
+/// words come out welded. Only a space with Arabic letters on both sides is
+/// widened: a space inside a Latin fragment of an Arabic string, or one that is
+/// already part of a run of spaces, is left exactly as it is.
+fn widen_arabic_word_gaps(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut widened = String::with_capacity(text.len() + 8);
+    for (index, &character) in chars.iter().enumerate() {
+        widened.push(character);
+        if character != ' ' {
+            continue;
+        }
+        let previous = index.checked_sub(1).and_then(|i| chars.get(i)).copied();
+        let next = chars.get(index + 1).copied();
+        // Leave a space that already belongs to a run of two or more alone.
+        if previous == Some(' ') || next == Some(' ') {
+            continue;
+        }
+        if let (Some(previous), Some(next)) = (previous, next)
+            && is_arabic_letter(previous)
+            && is_arabic_letter(next)
+        {
+            widened.push(' ');
+        }
+    }
+    widened
+}
+
+#[cfg(test)]
+mod word_gap_tests {
+    use super::widen_arabic_word_gaps;
+
+    #[test]
+    fn arabic_word_gap_is_widened() {
+        assert_eq!(widen_arabic_word_gaps("أدوات التنقيح"), "أدوات  التنقيح");
+    }
+
+    #[test]
+    fn latin_list_is_untouched() {
+        let list = "default, external_video, fontconfig, freetype, lzma";
+        assert_eq!(widen_arabic_word_gaps(list), list);
+    }
+
+    #[test]
+    fn mixed_and_paths_are_untouched() {
+        for text in [
+            "الإعدادات C:\\Users\\Ali",
+            "/home/ali/My Documents/رُفر.swf",
+            "الإصدار 0.8.0",
+        ] {
+            assert_eq!(widen_arabic_word_gaps(text), text);
+        }
+    }
+
+    #[test]
+    fn existing_double_space_stays_double() {
+        assert_eq!(widen_arabic_word_gaps("أدوات  التنقيح"), "أدوات  التنقيح");
+    }
 }
 
 /// Mirror the given character.
