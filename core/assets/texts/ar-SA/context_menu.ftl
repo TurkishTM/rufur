@@ -1,6 +1,6 @@
 context-menu-play = تشغيل
 context-menu-rewind = إرجاع
-context-menu-forward = تقديم
+context-menu-forward = خطوة للأمام
 context-menu-back = خطوة للخلف
 context-menu-quality-low = الجودة: منخفضة
 context-menu-quality-medium = الجودة: متوسطة

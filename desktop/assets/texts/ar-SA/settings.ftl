@@ -1,6 +1,6 @@
 network-settings = إعدادات الشبكة
 player-settings = إعدادات المشغل
-movie-parameters = معاملات الفيلم
+movie-parameters = معلمات الفيلم
 custom-base-url = عنوان URL أساسي مخصص
 spoof-swf-url = انتحال رابط SWF
 referer-url = رابط المُحيل
@@ -35,7 +35,7 @@ letterbox-on = مفعّل
 letterbox-fullscreen = ملء الشاشة فقط
 letterbox-off = معطّل
 align = محاذاة المسرح
-align-center = الوسط
+align-center = وسط
 align-left = يسار
 align-right = يمين
 align-top = أعلى

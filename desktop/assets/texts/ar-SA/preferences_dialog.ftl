@@ -1,9 +1,9 @@
 preferences-dialog = إعدادات رُفر
-preference-locked-by-cli = للقراءة فقط (محدد من سطر الأوامر)
+preference-locked-by-cli = للقراءة فقط (مضبوط من سطر الأوامر)
 graphics-backend = الواجهة الخلفية للرسومات
 graphics-backend-default = افتراضي
-graphics-power = تفضيل الطاقة
-graphics-power-low = منخفض (مثل iGPU)
+graphics-power = تفضيلات الطاقة
+graphics-power-low = منخفض (iGPU)
 graphics-power-high = مرتفع (GPU)
 language = اللغة
 audio-output-device = جهاز إخراج الصوت
@@ -28,7 +28,7 @@ gamemode = GameMode
 gamemode-tooltip = يطبّق GameMode مؤقتًا مجموعة من التحسينات على جهاز الكمبيوتر و/أو رُفر.
     ولا يطلب رُفر GameMode إلا عند تشغيل فيلم.
 gamemode-default = افتراضي
-gamemode-default-tooltip = لن يُفعَّل GameMode إلا عندما يكون تفضيل الطاقة مضبوطًا على مرتفع.
+gamemode-default-tooltip = لن يُفعَّل GameMode إلا عندما تكون تفضيلات الطاقة مضبوطة على مرتفع.
 # See for context https://wiki.archlinux.org/title/Input_method
 ime-enabled = طريقة الإدخال
 ime-enabled-experimental = (تجريبي)
