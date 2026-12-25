@@ -10,7 +10,8 @@ build's behaviour, not Flash's. Flash prints 20px with four separate 5px cells i
 
 ## The numbers
 
-`real_fixture/Test.as` at size 10 with `TestArabic.ttf` (every glyph = 500/1000 em = 5px):
+The fixture's `../Test.as`, as it stood before the patch, at size 10 with `TestArabic.ttf`
+(every glyph = 500/1000 em = 5px):
 
 | | committed `output.txt` (patched build) | real Flash Player 32 |
 |---|---|---|
