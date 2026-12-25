@@ -4931,6 +4931,7 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "tracing-tracy",
+ "ttf-parser",
  "unic-langid",
  "unicode-bidi",
  "url",

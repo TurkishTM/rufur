@@ -717,8 +717,31 @@ fn load_system_fonts(
         queries,
     );
 
+    // The families above are looked up by exact name, which only works on systems that
+    // ship one of those exact fonts. If none of them is installed, take any installed
+    // face that actually covers the script instead of drawing boxes.
+    register_script_fallback(
+        font_database,
+        &mut fd,
+        egui::FontFamily::Proportional,
+        "Arabic",
+        ARABIC_PROBES,
+    );
+
     fd
 }
+
+/// Characters a font must provide to draw Arabic text at all: ordinary letters, plus
+/// the marks that vocalise them.
+const ARABIC_PROBES: &[char] = &[
+    '\u{0621}', // hamza
+    '\u{0631}', // reh
+    '\u{0641}', // feh
+    '\u{064B}', // fathatan
+    '\u{064F}', // damma
+    '\u{0650}', // kasra
+    '\u{0652}', // sukun
+];
 
 type FamilyQuery<'a> = Vec<Family<'a>>;
 type PrioritizedQueries<'a> = Vec<(usize, FamilyQuery<'a>)>;
@@ -767,6 +790,69 @@ fn load_system_font(
     let id = font_database
         .query(&system_unicode_fonts)
         .ok_or(anyhow!("no unicode fonts found!"))?;
+    load_face(font_database, id)
+}
+
+/// Whether this face can draw every character in `probes`.
+fn face_covers(font_database: &Database, id: fontdb::ID, probes: &[char]) -> bool {
+    font_database
+        .with_face_data(id, |data, index| {
+            ttf_parser::Face::parse(data, index)
+                .map(|face| probes.iter().all(|c| face.glyph_index(*c).is_some()))
+                .unwrap_or(false)
+        })
+        .unwrap_or(false)
+}
+
+/// Whether any font already registered for `family` can draw every character in `probes`.
+fn family_covers(fd: &FontDefinitions, family: &egui::FontFamily, probes: &[char]) -> bool {
+    fd.families.get(family).is_some_and(|names| {
+        names.iter().any(|name| {
+            fd.font_data.get(name).is_some_and(|data| {
+                ttf_parser::Face::parse(data.bytes(), data.index)
+                    .map(|face| probes.iter().all(|c| face.glyph_index(*c).is_some()))
+                    .unwrap_or(false)
+            })
+        })
+    })
+}
+
+/// Register an installed font that covers `probes`, for systems that ship a different
+/// family than the exact names we look for. `script` only names the script in logs.
+fn register_script_fallback(
+    font_database: &Database,
+    fd: &mut FontDefinitions,
+    family: egui::FontFamily,
+    script: &str,
+    probes: &[char],
+) {
+    if family_covers(fd, &family, probes) {
+        return;
+    }
+
+    let mut candidates: Vec<&fontdb::FaceInfo> = font_database
+        .faces()
+        .filter(|face| face_covers(font_database, face.id, probes))
+        .collect();
+    // Prefer upright faces; the database order (fontconfig order) breaks ties.
+    candidates.sort_by_key(|face| !matches!(face.style, fontdb::Style::Normal));
+
+    for face in candidates {
+        match load_face(font_database, face.id) {
+            Ok((name, fontdata)) => {
+                tracing::debug!("Registering font {name} as {family} ({script} fallback)");
+                fd.font_data.insert(name.clone(), fontdata.into());
+                fd.families.entry(family).or_default().push(name);
+                return;
+            }
+            Err(e) => tracing::warn!("Failed to load {script} fallback font: {e}"),
+        }
+    }
+
+    tracing::warn!("No installed font covers {script}");
+}
+
+fn load_face(font_database: &Database, id: fontdb::ID) -> anyhow::Result<(String, FontData)> {
     let (name, src, index) = font_database
         .face(id)
         .map(|f| (f.post_script_name.clone(), f.source.clone(), f.index))
