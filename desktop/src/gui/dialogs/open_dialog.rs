@@ -359,6 +359,14 @@ impl OpenDialog {
             (window_width * 0.35).clamp(220.0, 420.0)
         };
 
+        // With every section open the dialog is taller than a 600 px window,
+        // and the title bar ended up against the top edge with the buttons cut
+        // off the bottom. The body scrolls once it no longer fits, so the frame
+        // and the buttons stay on screen at any window height.
+        let window_height = egui_ctx.content_rect().height();
+        let max_height = (window_height - 40.0).max(180.0);
+        let max_body = (max_height - 96.0).max(120.0);
+
         Window::new(text(locale, "open-dialog"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
@@ -366,45 +374,53 @@ impl OpenDialog {
             .default_width(width)
             .min_width(width)
             .max_width(width)
+            .max_height(max_height)
             .show(egui_ctx, |ui| {
-                // Nothing in the option sections may paint outside the dialog's
-                // frame: a control wider than its cell used to leave a clipped
-                // fragment floating beyond the edge.
-                let clip =
-                    egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), ui.clip_rect().y_range());
-                ui.vertical_centered_justified(|ui| {
-                    Grid::new("open-file-options")
-                        .num_columns(1)
-                        .striped(true)
-                        .show(ui, |ui| {
-                            is_valid &= self.path.ui(locale, ui).result().is_some();
-                            ui.end_row();
+                egui::ScrollArea::vertical()
+                    .max_height(max_body)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        // Nothing in the option sections may paint outside the dialog's
+                        // frame: a control wider than its cell used to leave a clipped
+                        // fragment floating beyond the edge.
+                        let clip = egui::Rect::from_x_y_ranges(
+                            ui.max_rect().x_range(),
+                            ui.clip_rect().y_range(),
+                        );
+                        ui.vertical_centered_justified(|ui| {
+                            Grid::new("open-file-options")
+                                .num_columns(1)
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    is_valid &= self.path.ui(locale, ui).result().is_some();
+                                    ui.end_row();
+                                });
                         });
-                });
 
-                crate::gui::widgets::rtl::collapsing_header(
-                    locale,
-                    text(locale, "network-settings"),
-                )
-                .show(ui, |ui| {
-                    is_valid &= self.network_settings(locale, ui, width, clip);
-                });
+                        crate::gui::widgets::rtl::collapsing_header(
+                            locale,
+                            text(locale, "network-settings"),
+                        )
+                        .show(ui, |ui| {
+                            is_valid &= self.network_settings(locale, ui, width, clip);
+                        });
 
-                crate::gui::widgets::rtl::collapsing_header(
-                    locale,
-                    text(locale, "player-settings"),
-                )
-                .show(ui, |ui| {
-                    self.player_settings(locale, ui, width, clip);
-                });
+                        crate::gui::widgets::rtl::collapsing_header(
+                            locale,
+                            text(locale, "player-settings"),
+                        )
+                        .show(ui, |ui| {
+                            self.player_settings(locale, ui, width, clip);
+                        });
 
-                crate::gui::widgets::rtl::collapsing_header(
-                    locale,
-                    text(locale, "movie-parameters"),
-                )
-                .show(ui, |ui| {
-                    self.movie_parameters(locale, ui, width, clip);
-                });
+                        crate::gui::widgets::rtl::collapsing_header(
+                            locale,
+                            text(locale, "movie-parameters"),
+                        )
+                        .show(ui, |ui| {
+                            self.movie_parameters(locale, ui, width, clip);
+                        });
+                    });
 
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
