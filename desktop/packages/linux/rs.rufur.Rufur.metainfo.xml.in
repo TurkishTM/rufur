@@ -45,26 +45,22 @@
         <keyword>player</keyword>
         <keyword>emulator</keyword>
     </keywords>
-    <url type="homepage">https://ruffle.rs</url>
-    <url type="bugtracker">https://github.com/ruffle-rs/ruffle/issues</url>
-    <url type="faq">https://github.com/ruffle-rs/ruffle/wiki/Frequently-Asked-Questions-For-Users</url>
-    <url type="translate">https://crowdin.com/project/ruffle</url>
-    <url type="donation">https://opencollective.com/ruffle</url>
-    <url type="contact">https://discord.gg/ruffle</url>
-    <url type="vcs-browser">https://github.com/ruffle-rs/ruffle</url>
-    <url type="contribute">https://github.com/ruffle-rs/ruffle/blob/master/CONTRIBUTING.md</url>
+    <url type="homepage">https://github.com/TurkishTM/rufur</url>
+    <url type="bugtracker">https://github.com/TurkishTM/rufur/issues</url>
+    <url type="vcs-browser">https://github.com/TurkishTM/rufur</url>
+    <url type="contribute">https://github.com/TurkishTM/rufur/blob/master/CONTRIBUTING.md</url>
     <screenshots>
         <screenshot environment="gnome:dark" type="default">
-            <image>https://raw.githubusercontent.com/ruffle-rs/ruffle/efe754cdcc57f0e1f2820e66983f6a5a91e5d2c8/desktop/packages/linux/screenshots/dark-launcher.png</image>
+            <image>https://raw.githubusercontent.com/TurkishTM/rufur/master/desktop/packages/linux/screenshots/dark-launcher.png</image>
         </screenshot>
         <screenshot environment="gnome:dark">
-            <image>https://raw.githubusercontent.com/ruffle-rs/ruffle/efe754cdcc57f0e1f2820e66983f6a5a91e5d2c8/desktop/packages/linux/screenshots/dark-bloonstd.png</image>
+            <image>https://raw.githubusercontent.com/TurkishTM/rufur/master/desktop/packages/linux/screenshots/dark-bloonstd.png</image>
         </screenshot>
         <screenshot environment="gnome:dark">
-            <image>https://raw.githubusercontent.com/ruffle-rs/ruffle/efe754cdcc57f0e1f2820e66983f6a5a91e5d2c8/desktop/packages/linux/screenshots/dark-learntofly.png</image>
+            <image>https://raw.githubusercontent.com/TurkishTM/rufur/master/desktop/packages/linux/screenshots/dark-learntofly.png</image>
         </screenshot>
         <screenshot environment="gnome">
-            <image>https://raw.githubusercontent.com/ruffle-rs/ruffle/efe754cdcc57f0e1f2820e66983f6a5a91e5d2c8/desktop/packages/linux/screenshots/light-launcher.png</image>
+            <image>https://raw.githubusercontent.com/TurkishTM/rufur/master/desktop/packages/linux/screenshots/light-launcher.png</image>
         </screenshot>
     </screenshots>
     <provides>
@@ -83,31 +79,22 @@
     </branding>
     <releases>
         <release version="0.8.0" date="2026-11-19">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.8.0</url>
         </release>
         <release version="0.7.1" date="2026-10-07">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.7.1</url>
         </release>
         <release version="0.7.0" date="2026-10-07">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.7.0</url>
         </release>
         <release version="0.6.0" date="2026-09-06">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.6.0</url>
         </release>
         <release version="0.5.0" date="2026-08-03">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.5.0</url>
         </release>
         <release version="0.4.1" date="2026-07-19">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.4.1</url>
         </release>
         <release version="0.4.0" date="2026-07-18">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.4.0</url>
         </release>
         <release version="0.3.0" date="2026-06-14">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.3.0</url>
         </release>
         <release version="0.2.0" date="2026-05-16">
-            <url>https://github.com/ruffle-rs/ruffle/releases/tag/v0.2.0</url>
         </release>
     </releases>
 </component>

@@ -5,7 +5,4 @@ about-ruffle-build-time = Час збірки
 about-ruffle-build-features = Функції збірки
 about-ruffle-commit-ref = Commit посилання
 about-ruffle-commit-time = Commit час
-about-ruffle-visit-website = Вебсайт
 about-ruffle-visit-github = GitHub
-about-ruffle-visit-discord = Discord
-about-ruffle-visit-sponsor = Спонсорство

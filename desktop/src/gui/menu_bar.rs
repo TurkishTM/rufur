@@ -180,17 +180,8 @@ impl MenuBar {
                     });
                 });
                 ui.menu_button(text(locale, "help-menu"), |ui| {
-                    if ui.button(text(locale, "help-menu-join-discord")).clicked() {
-                        self.launch_website(ui, "https://discord.gg/ruffle");
-                    }
                     if ui.button(text(locale, "help-menu-report-a-bug")).clicked() {
-                        self.launch_website(ui, "https://github.com/ruffle-rs/ruffle/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml");
-                    }
-                    if ui.button(text(locale, "help-menu-sponsor-development")).clicked() {
-                        self.launch_website(ui, "https://opencollective.com/ruffle/");
-                    }
-                    if ui.button(text(locale, "help-menu-translate-ruffle")).clicked() {
-                        self.launch_website(ui, "https://crowdin.com/project/ruffle");
+                        self.launch_website(ui, "https://github.com/TurkishTM/rufur/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml");
                     }
                     ui.separator();
                     if ui.button(text(locale, "help-menu-about")).clicked() {

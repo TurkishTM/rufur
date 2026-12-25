@@ -10,8 +10,6 @@ Rufur is a separate project that carries Ruffle's code and its history.
 It is not
 a GitHub fork of Ruffle, and it is not affiliated with Adobe or with the Ruffle
 project.
-Ruffle's own README is kept here as
-[README-ruffle.md](README-ruffle.md).
 
 ## Where it stands
 
@@ -35,8 +33,7 @@ correctly, this is the place.
 
 You need the latest stable Rust, and Java on your `PATH` (the build generates the
 ActionScript 3 classes).
-The per-platform package lists are in
-[README-ruffle.md](README-ruffle.md) and the
+The per-platform package lists are in the
 [Ruffle wiki](https://github.com/ruffle-rs/ruffle/wiki).
 
 ```

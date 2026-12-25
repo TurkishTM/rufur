@@ -72,20 +72,8 @@ pub fn show_about_dialog(locale: &LanguageIdentifier, egui_ctx: &egui::Context) 
 
                 ui.horizontal(|ui| {
                     ui.hyperlink_to(
-                        text(locale, "about-ruffle-visit-website"),
-                        "https://ruffle.rs",
-                    );
-                    ui.hyperlink_to(
                         text(locale, "about-ruffle-visit-github"),
-                        "https://github.com/ruffle-rs/ruffle/",
-                    );
-                    ui.hyperlink_to(
-                        text(locale, "about-ruffle-visit-discord"),
-                        "https://discord.gg/ruffle",
-                    );
-                    ui.hyperlink_to(
-                        text(locale, "about-ruffle-visit-sponsor"),
-                        "https://opencollective.com/ruffle/",
+                        "https://github.com/TurkishTM/rufur/",
                     );
                     ui.shrink_width_to_current();
                 });

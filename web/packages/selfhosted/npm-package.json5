@@ -7,11 +7,11 @@
         "flash",
         "swf",
     ],
-    "homepage": "https://ruffle.rs",
-    "bugs": "https://github.com/ruffle-rs/ruffle/issues",
+    "homepage": "https://github.com/TurkishTM/rufur",
+    "bugs": "https://github.com/TurkishTM/rufur/issues",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/ruffle-rs/ruffle.git"
+        "url": "git+https://github.com/TurkishTM/rufur.git"
     },
     "main": "ruffle.js",
 }

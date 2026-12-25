@@ -5,7 +5,7 @@
     "version": null, // Filled by build.ts.
     "default_locale": "en",
     "description": "__MSG_description__",
-    "homepage_url": "https://ruffle.rs/",
+    "homepage_url": "https://github.com/TurkishTM/rufur/",
 
     "action": {
         "default_popup": "popup.html"

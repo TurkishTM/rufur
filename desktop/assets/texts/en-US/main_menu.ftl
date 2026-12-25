@@ -26,10 +26,7 @@ controls-menu-step-once = Step Once
 controls-menu-volume = Volume controls
 
 help-menu = Help
-help-menu-join-discord = Join Discord
 help-menu-report-a-bug = Report a Bug...
-help-menu-sponsor-development = Sponsor Development...
-help-menu-translate-ruffle = Translate Rufur...
 help-menu-about = About Rufur
 
 bookmarks-menu = Bookmarks
