@@ -32,11 +32,16 @@ pub fn preference_row(
     let mut label = Some(label);
     let mut control = Some(control);
     let control_align = if layout.rtl { Align::Max } else { Align::Min };
+    // The label column sits at the outer edge of the row: the right in a
+    // right-to-left locale, the left in a left-to-right one. Without this the
+    // label was right-aligned in English too, hard against the control column,
+    // which is not how an English settings dialog reads.
+    let label_align = if layout.rtl { Align::Max } else { Align::Min };
     ui.horizontal_top(|ui| {
         let mut draw_label = |ui: &mut Ui| {
             ui.allocate_ui_with_layout(
                 vec2(layout.label_width, 0.0),
-                Layout::top_down(Align::Max),
+                Layout::top_down(label_align),
                 |ui| {
                     ui.set_min_width(layout.label_width);
                     ui.set_max_width(layout.label_width);
