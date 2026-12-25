@@ -150,7 +150,10 @@ fn widen_arabic_word_gaps(text: &str) -> String {
             && is_arabic_letter(previous)
             && is_arabic_letter(next)
         {
-            widened.push(' ');
+            // Two more spaces on top of the one already emitted: the measured
+            // gap comes out at 10-11 px, wide enough to read as a word break
+            // next to 1-2 px letter gaps, and well under the 22 px item gap.
+            widened.push_str("  ");
         }
     }
     widened
@@ -162,7 +165,7 @@ mod word_gap_tests {
 
     #[test]
     fn arabic_word_gap_is_widened() {
-        assert_eq!(widen_arabic_word_gaps("أدوات التنقيح"), "أدوات  التنقيح");
+        assert_eq!(widen_arabic_word_gaps("أدوات التنقيح"), "أدوات   التنقيح");
     }
 
     #[test]
