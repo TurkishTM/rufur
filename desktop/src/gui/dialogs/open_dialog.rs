@@ -1,5 +1,6 @@
 use crate::custom_event::RuffleEvent;
 use crate::gui::widgets::path_or_url_field::PathOrUrlField;
+use crate::gui::widgets::settings_row::{RowLayout, row_cells, setting_row};
 use crate::gui::{FilePicker, LocalizableText, text};
 use crate::player::LaunchOptions;
 use egui::{
@@ -47,6 +48,24 @@ pub struct OpenDialog {
     player_runtime: OptionalField<EnumDropdownField<PlayerRuntime>>,
     dummy_external_interface: OptionalField<BooleanDropdownField>,
     upgrade_to_https: OptionalField<BooleanDropdownField>,
+}
+
+/// Label and control widths for one option section of the open dialog.
+///
+/// The section grids keep their 40 px column gap, so the control column gives
+/// that up in a right-to-left locale where the cells are swapped.
+fn section_rows(ui: &Ui, locale: &LanguageIdentifier, window_width: f32) -> RowLayout {
+    // The rows are sized from the dialog's own width, not from whatever width
+    // the section's ui reports: a body that reports more room than the window
+    // has lets the control column run off the frame and be clipped there.
+    let content = ui.available_width().min((window_width - 16.0).max(180.0));
+    let label_width = (content * 0.5).clamp(90.0, 190.0);
+    let value_width = (content - label_width - 8.0).max(100.0);
+    RowLayout {
+        rtl: crate::gui::locale::is_rtl(locale),
+        label_width,
+        value_width,
+    }
 }
 
 impl OpenDialog {
@@ -353,7 +372,7 @@ impl OpenDialog {
                     text(locale, "network-settings"),
                 )
                 .show(ui, |ui| {
-                    is_valid &= self.network_settings(locale, ui);
+                    is_valid &= self.network_settings(locale, ui, width);
                 });
 
                 crate::gui::widgets::rtl::collapsing_header(
@@ -361,7 +380,7 @@ impl OpenDialog {
                     text(locale, "player-settings"),
                 )
                 .show(ui, |ui| {
-                    self.player_settings(locale, ui);
+                    self.player_settings(locale, ui, width);
                 });
 
                 crate::gui::widgets::rtl::collapsing_header(
@@ -369,7 +388,7 @@ impl OpenDialog {
                     text(locale, "movie-parameters"),
                 )
                 .show(ui, |ui| {
-                    self.movie_parameters(locale, ui);
+                    self.movie_parameters(locale, ui, width);
                 });
 
                 ui.horizontal(|ui| {
@@ -387,162 +406,176 @@ impl OpenDialog {
         keep_open && !should_close
     }
 
-    fn network_settings(&mut self, locale: &LanguageIdentifier, ui: &mut Ui) -> bool {
+    fn network_settings(
+        &mut self,
+        locale: &LanguageIdentifier,
+        ui: &mut Ui,
+        window_width: f32,
+    ) -> bool {
         let mut is_valid = true;
 
+        let layout = section_rows(ui, locale, window_width);
+        // The Arabic rows carry their own 40 px gap in the column widths, so
+        // the grid does not need one.
+        let gap = if layout.rtl { 8.0 } else { 40.0 };
         Grid::new("open-file-network-options")
             .num_columns(2)
             .striped(true)
-            .spacing([40.0, 4.0])
+            .spacing([gap, 4.0])
             .show(ui, |ui| {
-                ui.label(text(locale, "custom-base-url"));
-                is_valid &= self
-                    .base_url
-                    .ui(ui, &mut self.options.player.base, locale)
-                    .is_valid();
-                ui.end_row();
+                setting_row(ui, layout, locale, "custom-base-url", |ui| {
+                    is_valid &= self
+                        .base_url
+                        .ui(ui, &mut self.options.player.base, locale)
+                        .is_valid();
+                });
 
-                ui.label(text(locale, "spoof-swf-url"));
-                is_valid &= self
-                    .spoof_url
-                    .ui(ui, &mut self.options.player.spoof_url, locale)
-                    .is_valid();
-                ui.end_row();
+                setting_row(ui, layout, locale, "spoof-swf-url", |ui| {
+                    is_valid &= self
+                        .spoof_url
+                        .ui(ui, &mut self.options.player.spoof_url, locale)
+                        .is_valid();
+                });
 
-                ui.label(text(locale, "referer-url"));
-                is_valid &= self
-                    .referer
-                    .ui(ui, &mut self.options.player.referer, locale)
-                    .is_valid();
-                ui.end_row();
+                setting_row(ui, layout, locale, "referer-url", |ui| {
+                    is_valid &= self
+                        .referer
+                        .ui(ui, &mut self.options.player.referer, locale)
+                        .is_valid();
+                });
 
-                ui.label(text(locale, "cookie"));
-                is_valid &= self
-                    .cookie
-                    .ui(ui, &mut self.options.player.cookie, locale)
-                    .is_valid();
-                ui.end_row();
+                setting_row(ui, layout, locale, "cookie", |ui| {
+                    is_valid &= self
+                        .cookie
+                        .ui(ui, &mut self.options.player.cookie, locale)
+                        .is_valid();
+                });
 
-                ui.label(text(locale, "proxy"));
-                is_valid &= self
-                    .proxy_url
-                    .ui(ui, &mut self.options.proxy, locale)
-                    .is_valid();
-                ui.end_row();
+                setting_row(ui, layout, locale, "proxy", |ui| {
+                    is_valid &= self
+                        .proxy_url
+                        .ui(ui, &mut self.options.proxy, locale)
+                        .is_valid();
+                });
 
-                ui.label(text(locale, "upgrade-http"));
-                self.upgrade_to_https
-                    .ui(ui, &mut self.options.player.upgrade_to_https, locale);
-                ui.end_row();
+                setting_row(ui, layout, locale, "upgrade-http", |ui| {
+                    self.upgrade_to_https
+                        .ui(ui, &mut self.options.player.upgrade_to_https, locale);
+                });
 
-                ui.label(text(locale, "tcp-connections"));
-                self.tcp_connections
-                    .ui(ui, &mut self.options.tcp_connections, locale);
-                ui.end_row();
+                setting_row(ui, layout, locale, "tcp-connections", |ui| {
+                    self.tcp_connections
+                        .ui(ui, &mut self.options.tcp_connections, locale);
+                });
 
-                ui.label(text(locale, "load-behavior"));
-                self.load_behavior
-                    .ui(ui, &mut self.options.player.load_behavior, locale);
-                ui.end_row();
+                setting_row(ui, layout, locale, "load-behavior", |ui| {
+                    self.load_behavior
+                        .ui(ui, &mut self.options.player.load_behavior, locale);
+                });
             });
 
         is_valid
     }
 
-    fn player_settings(&mut self, locale: &LanguageIdentifier, ui: &mut Ui) {
+    fn player_settings(&mut self, locale: &LanguageIdentifier, ui: &mut Ui, window_width: f32) {
+        let layout = section_rows(ui, locale, window_width);
+        let gap = if layout.rtl { 8.0 } else { 40.0 };
         Grid::new("open-file-player-options")
             .num_columns(2)
             .striped(true)
-            .spacing([40.0, 4.0])
+            .spacing([gap, 4.0])
             .show(ui, |ui| {
-                ui.label(text(locale, "max-execution-duration"));
-                self.script_timeout
-                    .ui(ui, &mut self.options.player.max_execution_duration, locale);
-                ui.end_row();
+                setting_row(ui, layout, locale, "max-execution-duration", |ui| {
+                    self.script_timeout.ui(
+                        ui,
+                        &mut self.options.player.max_execution_duration,
+                        locale,
+                    );
+                });
 
-                ui.label(text(locale, "quality"));
-                self.quality
-                    .ui(ui, &mut self.options.player.quality, locale);
-                ui.end_row();
+                setting_row(ui, layout, locale, "quality", |ui| {
+                    self.quality
+                        .ui(ui, &mut self.options.player.quality, locale);
+                });
 
-                ui.label(text(locale, "letterbox"));
-                self.letterbox
-                    .ui(ui, &mut self.options.player.letterbox, locale);
-                ui.end_row();
+                setting_row(ui, layout, locale, "letterbox", |ui| {
+                    self.letterbox
+                        .ui(ui, &mut self.options.player.letterbox, locale);
+                });
 
-                ui.label(text(locale, "align"));
-                let mut align = self
-                    .options
-                    .player
-                    .align
-                    .map(|a| (a, self.options.player.force_align.unwrap_or_default()));
-                self.align.ui(ui, &mut align, locale);
-                match align {
-                    Some((align, force)) => {
-                        self.options.player.align = Some(align);
-                        self.options.player.force_align = Some(force);
+                setting_row(ui, layout, locale, "align", |ui| {
+                    let mut align = self
+                        .options
+                        .player
+                        .align
+                        .map(|a| (a, self.options.player.force_align.unwrap_or_default()));
+                    self.align.ui(ui, &mut align, locale);
+                    match align {
+                        Some((align, force)) => {
+                            self.options.player.align = Some(align);
+                            self.options.player.force_align = Some(force);
+                        }
+                        None => {
+                            self.options.player.align = None;
+                            self.options.player.force_align = None;
+                        }
                     }
-                    None => {
-                        self.options.player.align = None;
-                        self.options.player.force_align = None;
+                });
+
+                setting_row(ui, layout, locale, "scale-mode", |ui| {
+                    let mut scale_mode = self
+                        .options
+                        .player
+                        .scale
+                        .map(|a| (a, self.options.player.force_scale.unwrap_or_default()));
+                    self.scale_mode.ui(ui, &mut scale_mode, locale);
+                    match scale_mode {
+                        Some((scale, force)) => {
+                            self.options.player.scale = Some(scale);
+                            self.options.player.force_scale = Some(force);
+                        }
+                        None => {
+                            self.options.player.scale = None;
+                            self.options.player.force_scale = None;
+                        }
                     }
-                }
-                ui.end_row();
+                });
 
-                ui.label(text(locale, "scale-mode"));
-                let mut scale_mode = self
-                    .options
-                    .player
-                    .scale
-                    .map(|a| (a, self.options.player.force_scale.unwrap_or_default()));
-                self.scale_mode.ui(ui, &mut scale_mode, locale);
-                match scale_mode {
-                    Some((scale, force)) => {
-                        self.options.player.scale = Some(scale);
-                        self.options.player.force_scale = Some(force);
-                    }
-                    None => {
-                        self.options.player.scale = None;
-                        self.options.player.force_scale = None;
-                    }
-                }
-                ui.end_row();
+                setting_row(ui, layout, locale, "dummy-external-interface", |ui| {
+                    self.dummy_external_interface.ui(
+                        ui,
+                        &mut self.options.player.dummy_external_interface,
+                        locale,
+                    );
+                });
 
-                ui.label(text(locale, "dummy-external-interface"));
-                self.dummy_external_interface.ui(
-                    ui,
-                    &mut self.options.player.dummy_external_interface,
-                    locale,
-                );
-                ui.end_row();
+                setting_row(ui, layout, locale, "player-version", |ui| {
+                    self.player_version
+                        .ui(ui, &mut self.options.player.player_version, locale);
+                });
 
-                ui.label(text(locale, "player-version"));
-                self.player_version
-                    .ui(ui, &mut self.options.player.player_version, locale);
-                ui.end_row();
+                setting_row(ui, layout, locale, "player-runtime", |ui| {
+                    self.player_runtime
+                        .ui(ui, &mut self.options.player.player_runtime, locale);
+                });
 
-                ui.label(text(locale, "player-runtime"));
-                self.player_runtime
-                    .ui(ui, &mut self.options.player.player_runtime, locale);
-                ui.end_row();
-
-                ui.label(text(locale, "custom-framerate"));
-                ui.horizontal(|ui| {
-                    Checkbox::without_text(&mut self.framerate_enabled).ui(ui);
-                    ui.add_enabled_ui(self.framerate_enabled, |ui| {
-                        ui.add_sized(
-                            ui.available_size(),
-                            Slider::new(&mut self.framerate, 0.0..=100.0)
-                                .clamping(egui::SliderClamping::Never)
-                                .suffix(text(locale, "custom-framerate-suffix")),
-                        );
+                setting_row(ui, layout, locale, "custom-framerate", |ui| {
+                    ui.horizontal(|ui| {
+                        Checkbox::without_text(&mut self.framerate_enabled).ui(ui);
+                        ui.add_enabled_ui(self.framerate_enabled, |ui| {
+                            ui.add_sized(
+                                ui.available_size(),
+                                Slider::new(&mut self.framerate, 0.0..=100.0)
+                                    .clamping(egui::SliderClamping::Never)
+                                    .suffix(text(locale, "custom-framerate-suffix")),
+                            );
+                        });
                     });
                 });
-                ui.end_row();
             });
     }
 
-    fn movie_parameters(&mut self, locale: &LanguageIdentifier, ui: &mut Ui) {
+    fn movie_parameters(&mut self, locale: &LanguageIdentifier, ui: &mut Ui, window_width: f32) {
         ui.horizontal(|ui| {
             if ui
                 .button(text(locale, "open-dialog-add-parameter"))
@@ -565,6 +598,12 @@ impl OpenDialog {
             }
         });
 
+        // The key is the row's label cell and the value its control cell, so
+        // the pair reads key-then-value in either direction.
+        let mut layout = section_rows(ui, locale, window_width);
+        if layout.rtl {
+            layout.value_width = (layout.value_width - 5.0).max(100.0);
+        }
         Grid::new("open-file-params")
             .num_columns(2)
             .spacing([5.0, 4.0])
@@ -573,17 +612,25 @@ impl OpenDialog {
             .show(ui, |ui| {
                 self.options.player.parameters.retain_mut(|(key, value)| {
                     let mut keep = true;
-                    ui.text_edit_singleline(key);
-                    ui.horizontal(|ui| {
-                        ui.text_edit_singleline(value);
-                        if ui
-                            .button("🗑")
-                            .on_hover_text(text(locale, "open-dialog-remove-parameter"))
-                            .clicked()
-                        {
-                            keep = false;
-                        }
-                    });
+                    row_cells(
+                        ui,
+                        layout,
+                        |ui| {
+                            ui.text_edit_singleline(key);
+                        },
+                        |ui| {
+                            ui.horizontal(|ui| {
+                                ui.text_edit_singleline(value);
+                                if ui
+                                    .button("🗑")
+                                    .on_hover_text(text(locale, "open-dialog-remove-parameter"))
+                                    .clicked()
+                                {
+                                    keep = false;
+                                }
+                            });
+                        },
+                    );
                     ui.end_row();
                     keep
                 });
