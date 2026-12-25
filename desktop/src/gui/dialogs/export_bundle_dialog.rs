@@ -217,7 +217,11 @@ impl ExportBundleDialog {
     }
 
     fn render_info(&self, locale: &LanguageIdentifier, ui: &mut Ui) {
-        ui.collapsing(text(locale, "export-bundle-dialog-info-title"), |ui| {
+        crate::gui::widgets::rtl::collapsing_header(
+            locale,
+            text(locale, "export-bundle-dialog-info-title"),
+        )
+        .show(ui, |ui| {
             ui.label(text(locale, "export-bundle-dialog-info-description"));
         });
     }

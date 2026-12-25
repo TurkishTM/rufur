@@ -348,15 +348,27 @@ impl OpenDialog {
                         });
                 });
 
-                ui.collapsing(text(locale, "network-settings"), |ui| {
+                crate::gui::widgets::rtl::collapsing_header(
+                    locale,
+                    text(locale, "network-settings"),
+                )
+                .show(ui, |ui| {
                     is_valid &= self.network_settings(locale, ui);
                 });
 
-                ui.collapsing(text(locale, "player-settings"), |ui| {
+                crate::gui::widgets::rtl::collapsing_header(
+                    locale,
+                    text(locale, "player-settings"),
+                )
+                .show(ui, |ui| {
                     self.player_settings(locale, ui);
                 });
 
-                ui.collapsing(text(locale, "movie-parameters"), |ui| {
+                crate::gui::widgets::rtl::collapsing_header(
+                    locale,
+                    text(locale, "movie-parameters"),
+                )
+                .show(ui, |ui| {
                     self.movie_parameters(locale, ui);
                 });
 
