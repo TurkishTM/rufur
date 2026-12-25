@@ -110,6 +110,15 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
         reordered_text.push_str(&parts.join(" "));
     }
 
+    if level.is_rtl() {
+        // Arabic letterforms fill the em box, so the stock space advance (4 px
+        // at the UI font size) reads as no gap at all next to letter gaps of
+        // 1-3 px. Use a double space: both are real, breakable spaces, so
+        // wrapping still works, and the gap comes out at 8 px, which is wider
+        // than the widest letter gap by a clear margin.
+        return reordered_text.replace(' ', "  ").into();
+    }
+
     reordered_text.into()
 }
 
