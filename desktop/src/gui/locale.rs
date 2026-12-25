@@ -74,11 +74,11 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
     for para in &bidi_info.paragraphs {
         let (levels, runs) = bidi_info.visual_runs(para, para.range.clone());
         for run in runs {
-            if levels[run.start].is_rtl() {
-                reordered_text.extend(text[run].chars().rev().map(mirror_char));
-            } else {
-                reordered_text.push_str(&text[run]);
-            }
+            // Runs are emitted in visual order, but each run keeps its logical
+            // character order: the shaper (harfrust, via epaint) applies the
+            // Arabic joining rules and returns glyphs in visual order itself.
+            // Reversing the characters here would shape the reversed string.
+            reordered_text.push_str(&text[run]);
         }
     }
 
@@ -89,6 +89,7 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
 ///
 /// It's used as a very simple alternative to glyph mirroring, which we do not
 /// support yet and allows basic characters to be rendered properly in RTL.
+#[allow(dead_code)]
 fn mirror_char(c: char) -> char {
     match c {
         '(' => ')',
