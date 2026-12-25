@@ -142,7 +142,7 @@ impl MenuBar {
     }
 
     fn bookmarks_menu(
-        &mut self,
+        &self,
         locale: &LanguageIdentifier,
         ui: &mut egui::Ui,
         dialogs: &mut Dialogs,
@@ -187,7 +187,7 @@ impl MenuBar {
     }
 
     fn debug_menu(
-        &mut self,
+        &self,
         locale: &LanguageIdentifier,
         ui: &mut egui::Ui,
         mut player: &mut Option<&mut Player>,
@@ -265,7 +265,7 @@ impl MenuBar {
         });
     }
 
-    fn help_menu(&mut self, locale: &LanguageIdentifier, ui: &mut egui::Ui, dialogs: &mut Dialogs) {
+    fn help_menu(&self, locale: &LanguageIdentifier, ui: &mut egui::Ui, dialogs: &mut Dialogs) {
         ui.menu_button(text(locale, "help-menu"), |ui| {
             if ui.button(text(locale, "help-menu-report-a-bug")).clicked() {
                 self.launch_website(ui, "https://github.com/TurkishTM/rufur/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml");
