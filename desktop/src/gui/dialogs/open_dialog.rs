@@ -841,7 +841,7 @@ impl<T: Copy + PartialEq> InnerField for EnumDropdownField<T> {
         crate::gui::widgets::combo::combo_box_salted(
             ui,
             locale,
-            self.id_salt.clone(),
+            self.id_salt,
             (self.value_to_name)(*value, locale),
             |ui| {
                 for possible_value in &self.possible_values {
@@ -892,7 +892,7 @@ impl InnerField for BooleanDropdownField {
         crate::gui::widgets::combo::combo_box_salted(
             ui,
             locale,
-            self.id_salt.clone(),
+            self.id_salt,
             (self.value_to_name)(*value, locale),
             |ui| {
                 ui.selectable_value(value, false, (self.value_to_name)(false, locale));
