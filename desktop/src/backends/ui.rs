@@ -257,6 +257,10 @@ impl UiBackend for DesktopUiBackend {
     }
 
     fn display_root_movie_download_failed_message(&self, _invalid_swf: bool, _fetch_error: String) {
+        // The window is created hidden and only shown once a movie has loaded,
+        // so a movie that fails to load left the message dialog drawing into a
+        // window nobody could see: double-clicking a broken file did nothing.
+        self.window.set_visible(true);
         let _ = self
             .event_loop
             .send_event(RuffleEvent::OpenDialog(DialogDescriptor::ShowMessage(
