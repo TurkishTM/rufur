@@ -96,7 +96,7 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
     // At this point we know something has to be reversed.
     let mut reordered_text = String::with_capacity(text.len());
     for para in &bidi_info.paragraphs {
-        let (levels, runs) = bidi_info.visual_runs(para, para.range.clone());
+        let (_levels, runs) = bidi_info.visual_runs(para, para.range.clone());
         // Runs are emitted in visual order, but each run keeps its logical
         // character order: the shaper (harfrust, via epaint) applies the Arabic
         // joining rules and returns glyphs in visual order itself. Reversing
