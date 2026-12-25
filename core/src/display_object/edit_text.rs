@@ -1668,8 +1668,10 @@ impl<'gc> EditText<'gc> {
             // `char_index_at_point` reads, so a click gives one answer.
             if let LayoutContent::Text { start, .. } = layout_box.content() {
                 // A box with no characters (an empty line) has nothing to walk,
-                // and the click belongs at its start.
-                return Some(layout_box.index_at_x(local_position.x).unwrap_or(0) + start);
+                // and the click belongs at its start. `index_at_x` answers in code units, the
+                // same unit `start` and every position a caller passes back in are counted in,
+                // so nothing is added to it here.
+                return Some(layout_box.index_at_x(local_position.x).unwrap_or(*start));
             }
         }
 

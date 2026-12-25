@@ -1133,6 +1133,16 @@ pub enum LayoutContent<'gc> {
         /// the characters are drawn in.
         char_rtl: Vec<bool>,
 
+        /// The code unit each character starts at, in the whole text.
+        ///
+        /// Everything outside this box counts in UTF-16 code units: `start` and `end` are code
+        /// units, and so is every position a caller hands back in. The tables beside this field
+        /// are indexed by character, and the two are the same number only while the text holds
+        /// no surrogate pair, so the conversion goes through [`code_unit_at`] and
+        /// [`char_index_at`] rather than by subtraction.
+        #[collect(require_static)]
+        char_offsets: Vec<usize>,
+
         /// Whether this text should be underlined.
         underline: bool,
     },
@@ -1253,6 +1263,7 @@ impl<'gc> LayoutBox<'gc> {
                 char_end_pos,
                 char_x,
                 char_rtl,
+                char_offsets: offsets,
                 underline: span.style.underline,
             },
             last_in_line: false,
@@ -1414,7 +1425,10 @@ impl<'gc> LayoutBox<'gc> {
 
     /// Return x-axis char bounds of the given char relative to the whole layout.
     pub fn char_x_bounds(&self, position: usize) -> Option<(Twips, Twips)> {
-        let relative_position = position.checked_sub(self.start())?;
+        let LayoutContent::Text { char_offsets, .. } = &self.content else {
+            return None;
+        };
+        let relative_position = char_index_at(char_offsets, position)?;
         let start = self.char_start_x(relative_position)?;
         let advance = self.char_advance(relative_position)?;
         let origin_x = self.bounds().origin().x();
@@ -1435,7 +1449,15 @@ impl<'gc> LayoutBox<'gc> {
             return None;
         };
         let advances = self.char_advances();
-        caret_x_from(char_x, &advances, char_rtl, position)
+        let LayoutContent::Text { char_offsets, .. } = &self.content else {
+            return None;
+        };
+        let relative_position = if position >= self.end() {
+            char_x.len()
+        } else {
+            char_index_at(char_offsets, position)?
+        };
+        caret_x_from(char_x, &advances, char_rtl, relative_position)
     }
 
     /// The logical boundary nearest a point, measured from the box's origin.
@@ -1452,7 +1474,11 @@ impl<'gc> LayoutBox<'gc> {
             return None;
         };
         let advances = self.char_advances();
+        let LayoutContent::Text { char_offsets, .. } = &self.content else {
+            return None;
+        };
         index_at_x_from(char_x, &advances, char_rtl, x)
+            .map(|index| code_unit_at(char_offsets, self.end(), index))
     }
 
     /// How far the caret moves past each character, in the logical order.
@@ -1465,6 +1491,20 @@ impl<'gc> LayoutBox<'gc> {
             .map(|index| self.char_advance(index).unwrap_or_default())
             .collect()
     }
+}
+
+/// The code unit a character index inside a box starts at.
+///
+/// The tables a box keeps are indexed by character; every position the rest of the player uses is
+/// a UTF-16 code unit. They are the same number only while the text holds no surrogate pair, so a
+/// character index is turned into a code unit here and never by adding the box's start.
+fn code_unit_at(char_offsets: &[usize], end: usize, index: usize) -> usize {
+    char_offsets.get(index).copied().unwrap_or(end)
+}
+
+/// The character index a code unit position falls on, inside a box.
+fn char_index_at(char_offsets: &[usize], position: usize) -> Option<usize> {
+    char_offsets.binary_search(&position).ok()
 }
 
 /// Where the caret for a position in the text is drawn.
@@ -1954,5 +1994,44 @@ mod shaped_walk_tests {
             assert_eq!(total, 900);
             Static(())
         });
+    }
+}
+
+#[cfg(test)]
+mod code_unit_tests {
+    use super::{char_index_at, code_unit_at};
+
+    /// `\u{1F600}aسلام`: the emoji takes two code units, so the characters start at 0, 2, 3, 4,
+    /// 5 and 6, and the text is seven code units long.
+    const EMOJI: [usize; 6] = [0, 2, 3, 4, 5, 6];
+    const EMOJI_END: usize = 7;
+
+    #[test]
+    fn a_position_past_a_surrogate_pair_is_a_code_unit_not_a_character_index() {
+        // The fourth character starts at code unit 4. Adding a character index to the box's
+        // start, which is what this replaced, reports 3 for it and is short by one for every
+        // position after each astral character in the field.
+        assert_eq!(code_unit_at(&EMOJI, EMOJI_END, 3), 4);
+        assert_ne!(code_unit_at(&EMOJI, EMOJI_END, 3), 3);
+
+        // The end of the text is the end of the box, not the number of characters in it.
+        assert_eq!(code_unit_at(&EMOJI, EMOJI_END, 6), EMOJI_END);
+        assert_eq!(code_unit_at(&EMOJI, EMOJI_END, 99), EMOJI_END);
+
+        // And back: a code unit names the character that starts there, and a code unit inside
+        // the surrogate pair names none.
+        assert_eq!(char_index_at(&EMOJI, 4), Some(3));
+        assert_eq!(char_index_at(&EMOJI, 1), None);
+    }
+
+    #[test]
+    fn without_surrogates_the_two_are_the_same_number() {
+        // Every position maps to itself, which is why the conflation went unnoticed until a
+        // field held a character outside the basic plane.
+        let plain = [0, 1, 2, 3];
+        for index in 0..plain.len() {
+            assert_eq!(code_unit_at(&plain, 4, index), index);
+            assert_eq!(char_index_at(&plain, index), Some(index));
+        }
     }
 }
