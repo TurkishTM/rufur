@@ -345,7 +345,13 @@ impl OpenDialog {
 
         // The options column was pinned to 200 px; take a share of the window
         // instead so the path field and its labels get the room they need.
-        let width = (egui_ctx.content_rect().width() * 0.35).clamp(220.0, 420.0);
+        // A right-to-left control column has to hold a combo box, which needs
+        // about 160 px of its own; at 0.35 of an 800 px window the dialog was
+        // too narrow to give it that and the combos were cut at the edge. The
+        // wider floor applies only to the right-to-left layout, so a
+        // left-to-right dialog keeps the width it always had.
+        let floor = if crate::gui::locale::is_rtl(locale) { 360.0 } else { 220.0 };
+        let width = (egui_ctx.content_rect().width() * 0.35).clamp(floor, 420.0);
 
         Window::new(text(locale, "open-dialog"))
             .open(&mut keep_open)
