@@ -5,12 +5,6 @@ It also serves as a nice local test to run Ruffle in the web locally, for develo
 
 ## Using ruffle-demo
 
-### Hosted demo
-
-To view this demo online right now, [check out the hosted demo](https://ruffle.rs/demo).
-
-It's exactly the same code as this directory, updated nightly.
-
 ### Run your own demo
 
 After [building ruffle-web](https://github.com/ruffle-rs/ruffle/blob/master/web/README.md#building-from-source),

@@ -18,7 +18,7 @@ If you'd prefer to use Ruffle through npm and a bundler, please
 [refer to ruffle core](https://github.com/ruffle-rs/ruffle/tree/master/web/packages/core).
 
 Before you can get started with using Ruffle on your website, you must host its files yourself.
-Either take the [latest build](https://github.com/ruffle-rs/ruffle/releases)
+Either take the latest build
 or [build it yourself](https://github.com/ruffle-rs/ruffle/blob/master/web/README.md), and make these files accessible by your web server.
 
 Please note that the `.wasm` file must be served properly, and some web servers may not do that

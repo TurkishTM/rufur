@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Seu navegador restaurou este conteúdo Flash de uma sessão anterior.
     Para começar do zero, recarregue a página.
 panic-title = Algo deu errado :(
-more-info = Mais informação
 run-anyway = Executar mesmo assim
 continue = Continuar
 report-bug = Reportar erro
 update-ruffle = Atualizar Ruffle
 ruffle-demo = Demo Web
 ruffle-desktop = Aplicativo de desktop
-ruffle-wiki = Ver guia oficial do Ruffle
 enable-hardware-acceleration = Parece que a aceleração de hardware está desabilitada. Embora o Ruffle possa funcionar, ele pode ser muito lento. Você pode descobrir como habilitar a aceleração de hardware seguindo o link abaixo:
-enable-hardware-acceleration-link = FAQ — Aceleração de hardware no Chrome
 view-error-details = Ver detalhes do erro
 open-in-new-tab = Abrir em uma nova guia
 click-to-unmute = Clique para ativar o som

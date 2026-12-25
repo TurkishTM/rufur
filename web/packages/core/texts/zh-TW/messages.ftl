@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     您的瀏覽器從之前的會話中還原了此 Flash 內容。
     若要重新開始，請重新載入頁面。
 panic-title = 發生了某些錯誤 :(
-more-info = 更多資訊
 run-anyway = 直接執行
 continue = 繼續
 report-bug = 回報BUG
 update-ruffle = 更新Ruffle
 ruffle-demo = 網頁展示
 ruffle-desktop = 桌面應用程式
-ruffle-wiki = 查看Ruffle Wiki
 enable-hardware-acceleration = 看起來硬體加速已停用。雖然 Ruffle 可以運作，但速度可能很慢。您可以透過以下連結瞭解如何啟用硬體加速：
-enable-hardware-acceleration-link = FAQ - Chrome硬體加速
 view-error-details = 檢視錯誤詳細資料
 open-in-new-tab = 開啟新增分頁
 click-to-unmute = 點擊以取消靜音

@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Váš prehliadač obnovil tento Flash obsah z predchádzajúcej relácie.
     Ak chcete začať znovu, opätovne načítajte stránku.
 panic-title = Niečo sa pokazilo :(
-more-info = Viac informácií
 run-anyway = Spustiť aj tak
 continue = Pokračovať
 report-bug = Nahlásiť chybu
 update-ruffle = Aktualizovať Ruffle
 ruffle-demo = Web Demo
 ruffle-desktop = Desktopová aplikácia
-ruffle-wiki = Zobraziť Ruffle Wiki
 enable-hardware-acceleration = Zdá sa, že hardvérová akcelerácia je vypnutá. Aj keď Ruffle funguje správne, môže byť neprimerane pomalý. Ako povoliť hardvérovú akceleráciu zistíte na tomto odkaze:
-enable-hardware-acceleration-link = Časté otázky - Hardvérová akcelerácia Chrome
 view-error-details = Zobraziť podrobnosti o chybe
 open-in-new-tab = Otvoriť na novej karte
 click-to-unmute = Kliknutím zapnete zvuk

@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     ブラウザは、前回のセッションからFlashコンテンツを復元しました。
     最初から開始するには、ページを再読み込みしてください。
 panic-title = エラーが発生しました :(
-more-info = 詳細情報
 run-anyway = とにかく実行する
 continue = 続行
 report-bug = バグを報告
 update-ruffle = Ruffleを更新
 ruffle-demo = Webデモ
 ruffle-desktop = デスクトップアプリ
-ruffle-wiki = Ruffle Wikiを閲覧
 enable-hardware-acceleration = ハードウェア アクセラレーションが無効になっているようです。Ruffle は動作するかもしれませんが、非常に遅くなる可能性があります。ハードウェア アクセラレーションを有効にする方法については、以下のリンクを参照してください。
-enable-hardware-acceleration-link = よくある質問 - Chromeのハードウェア アクセラレーション
 view-error-details = エラーの詳細を表示
 open-in-new-tab = 新しいタブで開く
 click-to-unmute = クリックでミュートを解除

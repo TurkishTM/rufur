@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Din webbläsare återställde detta Flash-innehåll från en tidigare session.
     För att börja på nytt, ladda om sidan.
 panic-title = Något gick fel :(
-more-info = Mer information
 run-anyway = Kör ändå
 continue = Fortsätt
 report-bug = Rapportera fel
 update-ruffle = Uppdatera Ruffle
 ruffle-demo = Webbdemo
 ruffle-desktop = Skrivbordsprogram
-ruffle-wiki = Visa Ruffles wiki
 enable-hardware-acceleration = Hårdvaruaccelerationen verkar vara avstängd. Ruffle kan fortfarande fungera, men det kan gå mycket långsamt. Följ länken nedan för information om hur du aktiverar hårdvaruacceleration:
-enable-hardware-acceleration-link = FAQ – hårdvaruacceleration i Chrome
 view-error-details = Visa felinformation
 open-in-new-tab = Öppna i en ny flik
 click-to-unmute = Klicka för att slå på ljudet

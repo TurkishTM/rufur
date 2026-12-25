@@ -3,16 +3,13 @@ message-restored-from-bfcache =
     브라우저가 이전 세션에서 플래시 콘텐츠를 복원했습니다.
     새로 시작하려면 페이지를 새로 고침하세요.
 panic-title = 문제가 발생했습니다 :(
-more-info = 추가 정보
 run-anyway = 그래도 실행하기
 continue = 계속하기
 report-bug = 버그 제보
 update-ruffle = Ruffle 업데이트
 ruffle-demo = 웹 데모
 ruffle-desktop = 데스크톱 애플리케이션
-ruffle-wiki = Ruffle 위키 보기
 enable-hardware-acceleration = 하드웨어 가속이 비활성화되어 있는 것 같습니다. Ruffle은 계속 작동하지만 매우 느릴 수 있습니다. 아래 링크를 참고하여 하드웨어 가속을 활성화하는 방법을 찾아보세요:
-enable-hardware-acceleration-link = FAQ - 크롬 하드웨어 가속
 view-error-details = 오류 세부 정보 보기
 open-in-new-tab = 새 탭에서 열기
 click-to-unmute = 클릭하여 음소거 해제

@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Votre navigateur a restauré ce contenu Flash d'une session antérieure.
     Rechargez la page pour repartir de zéro.
 panic-title = Une erreur est survenue :(
-more-info = Plus d'infos
 run-anyway = Exécuter quand même
 continue = Continuer
 report-bug = Signaler le bug
 update-ruffle = Mettre à jour Ruffle
 ruffle-demo = Démo en ligne
 ruffle-desktop = Application de bureau
-ruffle-wiki = Wiki de Ruffle
 enable-hardware-acceleration = Il semblerait que l'accélération matérielle soit désactivée. Cela n'empêche généralement pas Ruffle de fonctionner, mais il peut être beaucoup plus lent. Vous pouvez trouver comment activer l'accélération matérielle en suivant le lien ci-dessous :
-enable-hardware-acceleration-link = FAQ - Accélération matérielle dans Chrome
 view-error-details = Détails de l'erreur
 open-in-new-tab = Ouvrir dans un nouvel onglet
 click-to-unmute = Cliquez pour activer le son

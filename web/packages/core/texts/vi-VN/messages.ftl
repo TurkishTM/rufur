@@ -3,16 +3,13 @@ message-cant-embed =
     Bạn có thể thử mở tệp ở một tab riêng biệt để tránh sự cố này.
 message-restored-from-bfcache = Trình duyệt đã khôi phục lại nội dung Flash từ phiên gần nhất. Tải lại trang nếu muốn bắt đầu lại từ đầu.
 panic-title = Có lỗi xảy ra :(
-more-info = Thông tin thêm
 run-anyway = Vẫn khởi chạy
 continue = Tiếp tục
 report-bug = Báo cáo lỗi
 update-ruffle = Cập nhật Ruffle
 ruffle-demo = Trang demo
 ruffle-desktop = Ứng dụng desktop
-ruffle-wiki = Truy cập Ruffle Wiki
 enable-hardware-acceleration = Có vẻ như tăng tốc phần cứng đã bị vô hiệu hoá. Mặc dù Ruffle vẫn có thể hoạt động, nhưng nó có thể rất chậm. Bạn có thể tìm cách bật tăng tốc phần cứng bằng cách làm theo hướng dẫn trong đường dẫn bên dưới:
-enable-hardware-acceleration-link = Các câu hỏi thường gặp - Tăng tốc phần cứng cho Chrome
 view-error-details = Xem chi tiết lỗi
 open-in-new-tab = Mở trong thẻ mới
 click-to-unmute = Bấm để bật tiếng

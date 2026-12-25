@@ -1,7 +1,5 @@
 # ruffle-web
 
-![Test Web](https://github.com/ruffle-rs/ruffle/workflows/Test%20Web/badge.svg)
-
 ruffle-web is a Wasm version of Ruffle, intended for use by either
 using the `ruffle-selfhosted` or `ruffle-extension` NPM packages.
 

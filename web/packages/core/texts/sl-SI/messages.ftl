@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Vaš brskalnik je obnovil to Flash vsebino iz prejšnje seje.
     Da bi začeli na novo, ponovno naložite stran.
 panic-title = Nekaj je šlo narobe :(
-more-info = Več informacij
 run-anyway = Vseeno zaženi
 continue = Nadaljuj
 report-bug = Prijavi napako
 update-ruffle = Posodobite Ruffle
 ruffle-demo = Spletni demo
 ruffle-desktop = Namizna aplikacija
-ruffle-wiki = Oglejte si Ruffle Wiki
 enable-hardware-acceleration = Zdi se, da je strojna pospešitev onemogočena. Ruffle bo sicer deloval, vendar bo lahko zelo počasen. Kako omogočiti strojno pospešitev, lahko izveste na spodnji povezavi:
-enable-hardware-acceleration-link = Pogosta vprašanja – Pospeševanje strojne opreme v brskalniku Chrome
 view-error-details = Poglej podrobnosti napake
 open-in-new-tab = Odpri v novem zavihku
 click-to-unmute = Kliknite za vklop zvoka

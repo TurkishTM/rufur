@@ -3,16 +3,13 @@ message-restored-from-bfcache =
     Ваш браузер відновив цей Flash-вміст із попередньої сесії.
     Щоб почати заново, оновіть сторінку.
 panic-title = Щось пішло не так :(
-more-info = Більше інформації
 run-anyway = Запустити все одно
 continue = Продовжити
 report-bug = Повідомити про помилку
 update-ruffle = Оновити Ruffle
 ruffle-demo = Вебдемонстрація
 ruffle-desktop = Застосунок робочого столу
-ruffle-wiki = Переглянути Ruffle Wiki
 enable-hardware-acceleration = Схоже, апаратне прискорення вимкнено. Хоча Ruffle може працювати, це може бути дуже повільним. Ви можете дізнатися, як увімкнути апаратне прискорення, перейшовши за посиланням нижче:
-enable-hardware-acceleration-link = FAQ - Апаратне прискорення Chrome
 view-error-details = Переглянути деталі помилки
 open-in-new-tab = Відкрити в новій вкладці
 click-to-unmute = Натисніть, щоб увімкнути звук

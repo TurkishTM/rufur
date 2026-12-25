@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     A böngésző ezt a Flash tartalmat egy korábbi munkamenetből állította vissza.
     A tiszta induláshoz frissítse az oldalt.
 panic-title = Valami baj történt :(
-more-info = További információ
 run-anyway = Futtatás mégis
 continue = Folytatás
 report-bug = Hiba jelentése
 update-ruffle = Ruffle frissítése
 ruffle-demo = Webes demó
 ruffle-desktop = Asztali alkalmazás
-ruffle-wiki = Ruffle Wiki megnyitása
 enable-hardware-acceleration = Úgy tűnik, a hardveres gyorsítás ki van kapcsolva. Bár a Ruffle működhet, nagyon lassú lehet. Az alábbi hivatkozást követve megtudhatod, hogyan engedélyezd a hardveres gyorsítást:
-enable-hardware-acceleration-link = GYIK - Chrome hardveres gyorsítás
 view-error-details = Hiba részletei
 open-in-new-tab = Megnyitás új lapon
 click-to-unmute = Kattints a némítás feloldásához

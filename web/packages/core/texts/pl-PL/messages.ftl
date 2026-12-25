@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Twoja przeglądarka przywróciła tę zawartość Flash z poprzedniej sesji.
     Aby zacząć od nowa, odśwież stronę.
 panic-title = Coś poszło nie tak :(
-more-info = Więcej informacji
 run-anyway = Uruchom mimo tego
 continue = Kontynuuj
 report-bug = Zgłoś błąd
 update-ruffle = Zaktualizuj Ruffle
 ruffle-demo = Webowe demo
 ruffle-desktop = Aplikacja na komputer
-ruffle-wiki = Zobacz Wiki Ruffle
 enable-hardware-acceleration = Wygląda na to, że akceleracja grafiki jest wyłączona. Chociaż Ruffle może działać, może być bardzo powolny. Możesz dowiedzieć się, jak włączyć akcelerację grafiki, klikając poniższy link:
-enable-hardware-acceleration-link = FAQ — Akceleracja Grafiki Chrome
 view-error-details = Zobacz szczegóły błędu
 open-in-new-tab = Otwórz w nowej karcie
 click-to-unmute = Kliknij aby wyłączyć wyciszenie

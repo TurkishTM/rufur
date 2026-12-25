@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Je browser heeft deze Flash-inhoud uit een eerdere sessie hersteld.
     Herlaad de pagina voor een frisse start.
 panic-title = Er ging iets mis :(
-more-info = Meer informatie
 run-anyway = Toch starten
 continue = Doorgaan
 report-bug = Bug rapporteren
 update-ruffle = Ruffle updaten
 ruffle-demo = Web Demo
 ruffle-desktop = Desktopapplicatie
-ruffle-wiki = Bekijk de Ruffle Wiki
 enable-hardware-acceleration = Het lijkt erop dat hardwareversnelling is uitgeschakeld. Ruffle zou hierdoor erg traag kunnen zijn. In de link hieronder wordt uitgelegd hoe je hardwareversnelling kunt inschakelen:
-enable-hardware-acceleration-link = FAQ - Chrome Hardwareversnelling
 view-error-details = Foutdetails tonen
 open-in-new-tab = Openen in een nieuw tabblad
 click-to-unmute = Klik om te ontdempen

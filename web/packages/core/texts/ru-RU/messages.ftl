@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Ваш браузер восстановил этот Flash-контент с предыдущей сессии.
     Чтобы начать заново, перезагрузите страницу.
 panic-title = Что-то пошло не так :(
-more-info = Подробнее
 run-anyway = Всё равно запустить
 continue = Продолжить
 report-bug = Сообщить об ошибке
 update-ruffle = Обновить Ruffle
 ruffle-demo = Веб-демо
 ruffle-desktop = Настольное приложение
-ruffle-wiki = Открыть вики Ruffle
 enable-hardware-acceleration = Похоже, что аппаратное ускорение отключено. Хотя Ruffle может работать, но он может быть очень медленным. Вы можете узнать, как включить аппаратное ускорение, перейдя по ссылке ниже:
-enable-hardware-acceleration-link = FAQ - Аппаратное ускорение Chrome
 view-error-details = Сведения об ошибке
 open-in-new-tab = Открыть в новой вкладке
 click-to-unmute = Включить звук

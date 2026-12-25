@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     استعاد متصفحك محتوى فلاش هذا من جلسة سابقة.
     للبدء من جديد، أعد تحميل الصفحة.
 panic-title = لقد حدث خطأ ما :(
-more-info = معلومات أكثر
 run-anyway = شغِّل على أي حال
 continue = استمر
 report-bug = بلِّغ عن علة
 update-ruffle = تحديث رفل
 ruffle-demo = العرض التجريبي
 ruffle-desktop = برنامج سطح المكتب
-ruffle-wiki = اعرض ويكي رفل
 enable-hardware-acceleration = يبدو أن تسريع الجهاز معطل. على الرغم من أن رفل قد يعمل، إلا أنه قد يكون بطيئًا جدًا. يمكنك معرفة كيفية تمكين تسريع الأجهزة بالنقر على الرابط أدناه:
-enable-hardware-acceleration-link = الأسئلة الشائعة - تسريع أجهزة كروم
 view-error-details = إعرض تفاصيل الخطأ
 open-in-new-tab = إفتح في علامة تبويب جديدة
 click-to-unmute = إنقر لإلغاء الكتم

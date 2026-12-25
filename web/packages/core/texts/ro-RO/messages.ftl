@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Browserul dvs. a restaurat acest conținut Flash dintr-o sesiune anterioară.
     Pentru a începe de la zero, reîncărcați pagina.
 panic-title = Ceva a mers prost :(
-more-info = Mai multe informații
 run-anyway = Rulează oricum
 continue = Continuă
 report-bug = Raportează un bug
 update-ruffle = Actualizează Ruffle
 ruffle-demo = Demo web
 ruffle-desktop = Aplicație desktop
-ruffle-wiki = Vezi wikiul Ruffle
 enable-hardware-acceleration = Se pare că accelerarea hardware este dezactivată. Deși Ruffle ar putea funcționa, va fi foarte lent. Puteți afla cum să activați accelerarea hardware accesând linkul de mai jos:
-enable-hardware-acceleration-link = Întrebări frecvente - Accelerarea hardware Chrome
 view-error-details = Vezi detaliile erorii
 open-in-new-tab = Deschide într-o filă nouă
 click-to-unmute = Dă click pentru a dezmuți

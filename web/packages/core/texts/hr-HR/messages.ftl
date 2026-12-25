@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Vaš je preglednik vratio ovaj Flash sadržaj iz prethodne sesije.
     Za novi početak ponovno učitajte stranicu.
 panic-title = Nešto je pošlo po zlu :(
-more-info = Dodatne informacije
 run-anyway = Svejedno pokreni
 continue = Nastavi
 report-bug = Prijavi grešku
 update-ruffle = Ažurirajte Ruffle
 ruffle-demo = Web demo
 ruffle-desktop = Aplikacija za stolna računala
-ruffle-wiki = Pogledajte Ruffle Wiki
 enable-hardware-acceleration = Izgleda da je hardversko ubrzanje onemogućeno. Iako Ruffle možda radi, mogao bi biti vrlo spor. Kako omogućiti hardversko ubrzanje možete saznati slijedeći donju poveznicu:
-enable-hardware-acceleration-link = Često postavljana pitanja - Ubrzanje hardvera u Chromeu
 view-error-details = Prikaži detalje o pogrešci
 open-in-new-tab = Otvori u novoj kartici
 click-to-unmute = Kliknite za uključivanje zvuka

@@ -2,14 +2,12 @@ message-cant-embed =
     Ruffle tidak dapat menjalankan Flash yang disematkan di halaman ini.
     Anda dapat mencoba membuka berkas di tab terpisah, untuk menghindari masalah ini.
 panic-title = Terjadi kesalahan :(
-more-info = Info lebih lanjut
 run-anyway = Jalankan
 continue = Lanjutkan
 report-bug = Laporkan Bug
 update-ruffle = Perbarui Ruffle
 ruffle-demo = Demo Web
 ruffle-desktop = Aplikasi Desktop
-ruffle-wiki = Kunjungi Wiki Ruffle
 view-error-details = Tunjukan Detail Error
 open-in-new-tab = Buka di Tab Baru
 click-to-unmute = Tekan untuk menyalakan suara

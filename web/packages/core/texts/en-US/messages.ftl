@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Your browser restored this Flash content from a previous session.
     To start fresh, reload the page.
 panic-title = Something went wrong :(
-more-info = More info
 run-anyway = Run anyway
 continue = Continue
 report-bug = Report Bug
 update-ruffle = Update Ruffle
 ruffle-demo = Web Demo
 ruffle-desktop = Desktop Application
-ruffle-wiki = View Ruffle Wiki
 enable-hardware-acceleration = It looks like hardware acceleration is disabled. While Ruffle may work, it could be very slow. You can find out how to enable hardware acceleration by following the link below:
-enable-hardware-acceleration-link = FAQ - Chrome Hardware Acceleration
 view-error-details = View Error Details
 open-in-new-tab = Open in a new tab
 click-to-unmute = Click to unmute

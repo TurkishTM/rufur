@@ -2,16 +2,13 @@ message-cant-embed =
     Ruffle לא הצליח להריץ את תוכן הפלאש המוטמע בדף זה.
     אתה יכול לפתוח את הקובץ בלשונית נפרדת, על מנת לעקוף בעיה זו.
 panic-title = משהו השתבש :(
-more-info = מידע נוסף
 run-anyway = הפעל בכל זאת
 continue = המשך
 report-bug = דווח על תקלה
 update-ruffle = עדכן את Ruffle
 ruffle-demo = הדגמה
 ruffle-desktop = אפליקציית שולחן עבודה
-ruffle-wiki = ראה את ויקי של Ruffle
 enable-hardware-acceleration = נראה שהאצת החומרה שלך לא מופעלת. בעוד שRuffle עשוי לעבוד, הוא יכול להיות איטי. תוכל לראות כיצד להפעיל תכונה זו בלחיצה על הלינק הזה:
-enable-hardware-acceleration-link = שאלות נפוצות - האצת החומרה של Chrome
 view-error-details = ראה פרטי שגיאה
 open-in-new-tab = פתח בכרטיסייה חדשה
 click-to-unmute = לחץ על מנת לבטל השתקה

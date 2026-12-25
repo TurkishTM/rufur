@@ -5,16 +5,13 @@ message-restored-from-bfcache =
     Tarayıcınız bu Flash içeriğini önceki bir oturumdan geri yükledi.
     Sıfırdan başlamak için sayfayı yeniden yükleyin.
 panic-title = Bir şeyler yanlış gitti :(
-more-info = Daha fazla bilgi
 run-anyway = Yine de çalıştır
 continue = Devam et
 report-bug = Hata bildir
 update-ruffle = Ruffle'ı güncelle
 ruffle-demo = Ağ Demosu
 ruffle-desktop = Masaüstü uygulaması
-ruffle-wiki = Ruffle wiki'yi görüntüle
 enable-hardware-acceleration = Donanım hızlandırması etkin değil gibi görünüyor. Ruffle çalışabilir ancak çok yavaş olabilir. Donanım hızlandırmasını nasıl etkinleştirebileceğinizi bu linkten öğrenebilirsiniz:
-enable-hardware-acceleration-link = SSS - Chrome Donanım Hızlandırması
 view-error-details = Hata ayrıntılarını görüntüle
 open-in-new-tab = Yeni sekmede aç
 click-to-unmute = Sesi açmak için tıklayın

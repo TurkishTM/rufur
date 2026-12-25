@@ -10,12 +10,6 @@ export function HardwareAcceleration() {
                     id="acceleration-text"
                     data-i18n-key="enable-hardware-acceleration"
                 ></span>
-                <a
-                    href="https://github.com/ruffle-rs/ruffle/wiki/Frequently-Asked-Questions-For-Users#chrome-hardware-acceleration"
-                    target="_blank"
-                    class="modal-button"
-                    data-i18n-key="enable-hardware-acceleration-link"
-                ></a>
             </div>
         </div>
     );

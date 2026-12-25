@@ -153,14 +153,6 @@ export const CommonActions = {
     createReportOrUpdate(): PanicAction {
         return isBuildOutdated() ? this.UpdateRuffle : this.CreateReport;
     },
-
-    openWiki(page: string, label?: string): PanicAction {
-        return {
-            type: "open_link",
-            url: `https://github.com/ruffle-rs/ruffle/wiki/${page}`,
-            label: label ?? text("ruffle-wiki"),
-        };
-    },
 };
 
 /**
@@ -199,10 +191,7 @@ function createPanicError(error: Error | null): {
         // This is a selfhosted build of Ruffle that tried to make a cross-origin request
         return {
             body: textAsParagraphs("error-swf-cors"),
-            actions: [
-                CommonActions.openWiki("Using-Ruffle#configure-cors-header"),
-                CommonActions.ShowDetails,
-            ],
+            actions: [CommonActions.ShowDetails],
         };
     }
 
@@ -230,12 +219,7 @@ function createPanicError(error: Error | null): {
             // Self hosted: Cannot load `.wasm` file - incorrect MIME type
             return {
                 body: textAsParagraphs("error-wasm-mime-type"),
-                actions: [
-                    CommonActions.openWiki(
-                        "Using-Ruffle#configure-webassembly-mime-type",
-                    ),
-                    CommonActions.ShowDetails,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
@@ -247,12 +231,7 @@ function createPanicError(error: Error | null): {
             // Self hosted: Cannot load `.wasm` file - CORS issues
             return {
                 body: textAsParagraphs("error-wasm-cors"),
-                actions: [
-                    CommonActions.openWiki(
-                        "Using-Ruffle#configure-cors-header",
-                    ),
-                    CommonActions.ShowDetails,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
@@ -260,10 +239,7 @@ function createPanicError(error: Error | null): {
             // General error: Cannot load `.wasm` file - a native object / function is overridden
             return {
                 body: textAsParagraphs("error-csp-conflict"),
-                actions: [
-                    CommonActions.openWiki("Using-Ruffle#configure-wasm-csp"),
-                    CommonActions.ShowDetails,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
@@ -274,10 +250,7 @@ function createPanicError(error: Error | null): {
             // Self hosted: User has a browser without support for necessary WebAssembly extensions
             return {
                 body: textAsParagraphs("error-wasm-unsupported-browser"),
-                actions: [
-                    CommonActions.openWiki("#web"),
-                    CommonActions.ShowDetails,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
@@ -290,12 +263,7 @@ function createPanicError(error: Error | null): {
             // Self hosted: Cannot load `.wasm` file - incorrect configuration or missing files
             return {
                 body: textAsParagraphs("error-wasm-invalid"),
-                actions: [
-                    CommonActions.openWiki(
-                        "Using-Ruffle#addressing-a-compileerror",
-                    ),
-                    CommonActions.ShowDetails,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
@@ -338,23 +306,14 @@ function createPanicError(error: Error | null): {
             // "Enhance your Security on the web" setting.
             return {
                 body: textAsParagraphs("error-wasm-disabled-on-edge"),
-                actions: [
-                    CommonActions.openWiki(
-                        "Frequently-Asked-Questions-For-Users#edge-webassembly-error",
-                        text("more-info"),
-                    ),
-                    CommonActions.ShowDetails,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
         // Self hosted: Cannot load `.wasm` file - file not found
         return {
             body: textAsParagraphs("error-wasm-not-found"),
-            actions: [
-                CommonActions.openWiki("Using-Ruffle#configuration-options"),
-                CommonActions.ShowDetails,
-            ],
+            actions: [CommonActions.ShowDetails],
         };
     }
 
@@ -362,10 +321,7 @@ function createPanicError(error: Error | null): {
         // General error: Incorrect JavaScript configuration
         return {
             body: textAsParagraphs("error-javascript-config"),
-            actions: [
-                CommonActions.openWiki("Using-Ruffle#javascript-api"),
-                CommonActions.ShowDetails,
-            ],
+            actions: [CommonActions.ShowDetails],
         };
     }
 

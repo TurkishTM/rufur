@@ -106,7 +106,11 @@ export function Navbar({
 
     return (
         <div id="nav">
-            <a id="logo-container" href="https://github.com/TurkishTM/rufur/" target="_blank">
+            <a
+                id="logo-container"
+                href="https://github.com/TurkishTM/rufur/"
+                target="_blank"
+            >
                 <img className="logo" src={ruffleLogo} alt="Ruffle" />
             </a>
             <div className="select-container">
