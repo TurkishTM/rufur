@@ -147,6 +147,84 @@ pub fn text_with_args(
     reorder_bidi(locale, text)
 }
 
+/// Put the words of a right-to-left run in the order the line reads.
+///
+/// The renderer lays a run out left to right, so the words have to be handed
+/// over back to front. A bracketed group travels as one unit: reversing its
+/// words one at a time would leave "(" glued to one word and ")" to another and
+/// the pair would end up split across the line, which is how
+/// "للقراءة فقط (محدد من سطر الأوامر)" came out as
+/// "الأوامر) سطر من (محدد فقط للقراءة". The brackets stay on the outside of the
+/// group and its words are reversed inside them.
+fn visual_word_order(part: &str) -> String {
+    let mut units: Vec<Vec<&str>> = Vec::new();
+    let mut open: Option<Vec<&str>> = None;
+    for token in part.split_whitespace() {
+        match open.as_mut() {
+            Some(group) => {
+                group.push(token);
+                if token.ends_with(')') {
+                    units.push(open.take().expect("group is open"));
+                }
+            }
+            None if token.starts_with('(') && !token.ends_with(')') => open = Some(vec![token]),
+            None => units.push(vec![token]),
+        }
+    }
+    if let Some(group) = open {
+        units.push(group);
+    }
+    units.reverse();
+
+    let mut out = String::with_capacity(part.len() + 4);
+    for unit in units {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        let bracketed = unit.len() > 1 || unit[0].starts_with('(');
+        if bracketed {
+            out.push('(');
+        }
+        let words: Vec<&str> = unit
+            .iter()
+            .map(|word| word.trim_matches(|c| c == '(' || c == ')'))
+            .filter(|word| !word.is_empty())
+            .collect();
+        for (index, word) in words.iter().rev().enumerate() {
+            if index > 0 {
+                out.push(' ');
+            }
+            out.push_str(word);
+        }
+        if bracketed {
+            out.push(')');
+        }
+    }
+    out
+}
+
+/// One line built from several translated pieces.
+///
+/// The pieces are looked up without any ordering, joined in the order they
+/// read, and the line is ordered once. Ordering each piece on its own and then
+/// gluing them together puts the piece that belongs at the end of the line at
+/// the start instead: "طريقة الإدخال" and "(تجريبي)" each came out right alone,
+/// and the row that joins them drew the parenthesis at the far right.
+pub fn line_text(locale: &LanguageIdentifier, ids: &[&'static str]) -> String {
+    let logical = ids
+        .iter()
+        .map(|id| {
+            TEXTS.try_lookup(locale, id).unwrap_or_else(|| {
+                tracing::error!("Unknown desktop text id '{id}'");
+                (*id).to_string()
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let isolated = isolate_latin_runs(Cow::Owned(logical));
+    reorder_bidi(locale, isolated).into_owned()
+}
+
 /// Reorder BiDi text so that RTL text runs are reversed.
 /// The default direction is based on the locale.
 ///
@@ -185,18 +263,21 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
                 continue;
             }
             // A right-to-left run that holds several words still comes out in
-            // logical order, because epaint lays a run out left to right and the
-            // run is the unit it reorders. The words therefore have to be handed
-            // over in the order the line reads, or every multi-word Arabic label
-            // shows its words back to front. A run that carries an isolate is
-            // left alone: isolate_latin_runs built it and it already has its own
-            // order.
+            // logical order, because epaint lays a run out left to right and
+            // the run is the unit it reorders. The words therefore have to be
+            // handed over in the order the line reads, or every multi-word
+            // Arabic label shows its words back to front. A run that carries an
+            // isolate is left alone: isolate_latin_runs built it and it already
+            // has its own order. So is a run whose brackets do not pair up
+            // inside it, which happens when a parenthetical spans two runs.
+            let balanced = part.matches('(').count() == part.matches(')').count();
             let reversed;
             let part = if levels.get(run.start).is_some_and(|level| level.is_rtl())
                 && !part.contains('\u{2068}')
                 && !part.contains('\u{2069}')
+                && balanced
             {
-                reversed = part.split_whitespace().rev().collect::<Vec<_>>().join(" ");
+                reversed = visual_word_order(part);
                 reversed.as_str()
             } else {
                 part

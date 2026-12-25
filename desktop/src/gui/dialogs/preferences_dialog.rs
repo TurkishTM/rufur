@@ -514,10 +514,9 @@ impl PreferencesDialog {
             ui,
             layout,
             |ui| {
-                ui.label(format!(
-                    "{} {}",
-                    text(locale, "ime-enabled"),
-                    text(locale, "ime-enabled-experimental")
+                ui.label(crate::gui::locale::line_text(
+                    locale,
+                    &["ime-enabled", "ime-enabled-experimental"],
                 ))
                 .on_hover_text_at_pointer(text(locale, "ime-enabled-tooltip"));
             },
