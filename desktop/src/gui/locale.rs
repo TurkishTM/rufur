@@ -182,11 +182,12 @@ fn order_line(line: &str) -> String {
 
 /// The string that should be drawn, given the logical one.
 ///
-/// Each line is decided on its own: a string with no strong character in it
-/// falls back to the locale, and a line whose first strong character is right
-/// to left is ordered even in a left-to-right locale, because the paragraph's
-/// own direction is what a reader sees.
-fn visual_order(_locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'static, str> {
+/// Each line is decided on its own: a line with nothing right to left in it is
+/// returned untouched, and a line that has something right to left is ordered
+/// even in a left-to-right locale, because the paragraph's own direction is
+/// what a reader sees. The UI locale is not consulted, which is why the
+/// function takes no locale.
+fn visual_order(text: Cow<'static, str>) -> Cow<'static, str> {
     let mut out = String::with_capacity(text.len() + 8);
     let mut changed = false;
     for (index, line) in text.split('\n').enumerate() {
@@ -221,7 +222,7 @@ pub fn text<'a>(locale: &LanguageIdentifier, id: &'a str) -> Cow<'a, str> {
             tracing::error!("Unknown desktop text id '{id}'");
             Cow::Owned(id.to_string())
         });
-    visual_order(locale, text)
+    visual_order(text)
 }
 
 pub fn optional_text(locale: &LanguageIdentifier, id: &str) -> Option<String> {
@@ -231,7 +232,7 @@ pub fn optional_text(locale: &LanguageIdentifier, id: &str) -> Option<String> {
         .ok()
         // The same ordering every other label gets: this returns text that is
         // drawn, so it has to be in visual order like the rest.
-        .map(|s| visual_order(locale, Cow::Owned(s)).into_owned())
+        .map(|s| visual_order(Cow::Owned(s)).into_owned())
 }
 
 pub fn available_languages() -> Vec<&'static LanguageIdentifier> {
@@ -253,7 +254,7 @@ pub fn text_with_args(
             Cow::Borrowed(id)
         });
     // Same as text(): this string is drawn, so it needs the same ordering.
-    visual_order(locale, text)
+    visual_order(text)
 }
 
 /// One line built from several translated pieces.
@@ -274,7 +275,7 @@ pub fn line_text(locale: &LanguageIdentifier, ids: &[&'static str]) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ");
-    visual_order(locale, Cow::Owned(logical)).into_owned()
+    visual_order(Cow::Owned(logical)).into_owned()
 }
 
 /// Whether the character belongs to an Arabic script block.
@@ -385,8 +386,8 @@ mod rtl_text_tests {
     }
 
     /// The whole pipeline a drawn string goes through, minus the lookup.
-    fn draw(locale: &LanguageIdentifier, logical: &str) -> String {
-        visual_order(locale, Cow::Owned(logical.to_string())).into_owned()
+    fn draw(_locale: &LanguageIdentifier, logical: &str) -> String {
+        visual_order(Cow::Owned(logical.to_string())).into_owned()
     }
 
     /// Words of the drawn string, ignoring the isolate markers it still
@@ -589,9 +590,8 @@ mod tests {
 
     /// The drawn string with the deliberate extra word gap collapsed, so the
     /// assertions below are about order and characters, not spacing.
-    fn draw(locale: &str, input: &str) -> String {
-        let locale: LanguageIdentifier = locale.parse().unwrap();
-        let out = visual_order(&locale, Cow::Owned(input.to_string())).into_owned();
+    fn draw(_locale: &str, input: &str) -> String {
+        let out = visual_order(Cow::Owned(input.to_string())).into_owned();
         out.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
@@ -630,6 +630,26 @@ mod tests {
             "external_video, fontconfig"
         );
         assert_eq!(draw("en-US", "Open File"), "Open File");
+    }
+
+    #[test]
+    fn every_surface_orders_through_the_same_function() {
+        // A menu item, a tooltip and a dialog label all reach the renderer
+        // through text(), so the ordering is one job for all of them rather
+        // than one per surface.
+        for id in [
+            "file-menu-open-file",
+            "gamemode-tooltip",
+            "network-settings",
+        ] {
+            let raw = TEXTS.try_lookup(&"ar-SA".parse().unwrap(), id).unwrap();
+            let drawn = text(&"ar-SA".parse().unwrap(), id);
+            assert_ne!(drawn, raw, "{id} was not ordered");
+            assert!(
+                !drawn.contains('\u{2068}') && !drawn.contains('\u{2069}'),
+                "{id} carries a marker: {drawn:?}"
+            );
+        }
     }
 
     #[test]
