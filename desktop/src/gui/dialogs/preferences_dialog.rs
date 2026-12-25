@@ -1,6 +1,7 @@
 use crate::backends::DeviceFontRenderer;
 use crate::cli::{GameModePreference, OpenUrlMode};
 use crate::gui::locale::{is_rtl, title_text};
+use crate::gui::widgets::settings_row::{RowLayout, preference_row};
 use crate::gui::{ThemePreference, available_languages, optional_text, text};
 use crate::log::FilenamePattern;
 use crate::preferences::{GlobalPreferences, storage::StorageBackend};
@@ -61,72 +62,6 @@ pub struct PreferencesDialog {
 
     device_font_renderer: Option<DeviceFontRenderer>,
     device_font_renderer_changed: bool,
-}
-
-/// Column widths and direction shared by every settings row.
-#[derive(Clone, Copy)]
-struct RowLayout {
-    rtl: bool,
-    label_width: f32,
-    value_width: f32,
-}
-
-/// One settings row: a label cell and a control cell, each given an exact width
-/// so the rows span the dialog instead of shrinking into a corner.
-///
-/// egui lays a horizontal row out left to right, so in a right-to-left locale
-/// the control has to be added first for the pair to read right to left.
-fn preference_row(
-    ui: &mut Ui,
-    layout: RowLayout,
-    label: impl FnOnce(&mut Ui),
-    control: impl FnOnce(&mut Ui),
-) {
-    let mut label = Some(label);
-    let mut control = Some(control);
-    // Controls start immediately next to the label column, so the Arabic
-    // dialog mirrors the English one: labels in a column at one edge, controls
-    // straight after them, and whatever is left over beyond.
-    let control_align = if layout.rtl {
-        egui::Align::Max
-    } else {
-        egui::Align::Min
-    };
-    ui.horizontal_top(|ui| {
-        let mut draw_label = |ui: &mut Ui| {
-            ui.allocate_ui_with_layout(
-                egui::vec2(layout.label_width, 0.0),
-                egui::Layout::top_down(egui::Align::Max),
-                |ui| {
-                    ui.set_min_width(layout.label_width);
-                    ui.set_max_width(layout.label_width);
-                    if let Some(label) = label.take() {
-                        label(ui);
-                    }
-                },
-            );
-        };
-        let mut draw_control = |ui: &mut Ui| {
-            ui.allocate_ui_with_layout(
-                egui::vec2(layout.value_width, 0.0),
-                egui::Layout::top_down(control_align),
-                |ui| {
-                    ui.set_min_width(layout.value_width);
-                    ui.set_max_width(layout.value_width);
-                    if let Some(control) = control.take() {
-                        control(ui);
-                    }
-                },
-            );
-        };
-        if layout.rtl {
-            draw_control(ui);
-            draw_label(ui);
-        } else {
-            draw_label(ui);
-            draw_control(ui);
-        }
-    });
 }
 
 impl PreferencesDialog {
