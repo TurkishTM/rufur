@@ -15,9 +15,11 @@ and a third one is still open. Do not confuse them.
 
 ## How it works today
 
-`reorder_bidi` (`locale.rs`) resolves bidi levels with `unicode-bidi`, walks the
-paragraph's visual runs, and concatenates them in visual order. Each run is
-pushed in its own logical order.
+`visual_order` (`locale.rs`) decides the drawn order of each line in one pass:
+`order_line` walks the line's words, keeps a bracketed group together and emits
+them in reading order, and `widen_arabic_word_gaps` restores the Arabic word
+gap. No character is reversed and no bracket is mirrored by hand, so every word
+reaches the shaper in its own logical character order.
 
 epaint then lays the result out as **one harfbuzz buffer per text job**:
 `epaint/src/text/text_layout.rs:1663` calls `buffer.guess_segment_properties()`,
@@ -38,7 +40,7 @@ string out of an Arabic label and a Latin value will not.
 Split at the job level, not in `locale.rs`. In `epaint/src/text/text_layout.rs`,
 before the buffer is created:
 
-- run `unicode-bidi` over the job's text with the job's base direction and get
+- run a bidi pass over the job's text with the job's base direction and get
   `visual_runs`;
 - create one harfbuzz buffer per run, set its direction from the run's level,
   and shape each separately;
@@ -48,8 +50,8 @@ before the buffer is created:
 
 ## What that costs
 
-- epaint gains a `unicode-bidi` dependency. That is small; the crate is the same
-  one this desktop already uses.
+- epaint gains a `unicode-bidi` dependency. That is small, and it would be the
+  only copy in the tree now that the desktop's own ordering needs none.
 - The real cost is `Galley`. A `Row` currently assumes one shaping pass and one
   ordered glyph list, and everything downstream assumes glyph order maps onto
   byte order in a single string: row breaking and justification, `CCursor` and

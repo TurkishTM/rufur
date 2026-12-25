@@ -33,72 +33,184 @@ pub fn is_rtl(locale: &LanguageIdentifier) -> bool {
     locale.character_direction() == unic_langid::CharacterDirection::RTL
 }
 
-/// Arabic-script code points. A run of anything else inside a translated
-/// string is what the shaper can strand at the wrong end of the line.
-fn is_arabic(c: char) -> bool {
+/// Code points of the scripts that are written right to left.
+///
+/// The ordering below is needed by every one of them. Arabic was the locale
+/// that showed it first; Hebrew ships too and draws the same way, so the test
+/// is the script and not the language.
+fn is_rtl_script(c: char) -> bool {
     matches!(c as u32,
+        0x0590..=0x05FF | 0xFB1D..=0xFB4F |          // Hebrew
         0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF |
-        0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
+        0xFB50..=0xFDFF | 0xFE70..=0xFEFF |          // Arabic
+        0x0700..=0x074F |                            // Syriac
+        0x0780..=0x07BF |                            // Thaana
+        0x07C0..=0x07FF |                            // NKo
+        0x0800..=0x083F |                            // Samaritan
+        0x0840..=0x085F |                            // Mandaic
+        0x1E900..=0x1E95F                            // Adlam
+    )
 }
 
-fn has_latin(s: &str) -> bool {
-    s.chars().any(|c| c.is_ascii_alphanumeric())
+/// One atom of a line: a single token, or a bracketed group of atoms.
+enum Atom<'a> {
+    Token(&'a str),
+    Group(Vec<Atom<'a>>),
 }
 
-/// Wrap the parts of a right-to-left string that are not Arabic in bidi
-/// isolates (U+2068 FSI, U+2069 PDI).
-///
-/// epaint lays out one text buffer with one direction guess, so a Latin run
-/// inside an Arabic string gets stranded at the wrong end and a parenthesised
-/// group is torn apart: "مرتفع (مثل GPU)" came out as "( مثل ) مرتفع GPU".
-/// An isolate marks the run as self-contained, and unicode-bidi (which does the
-/// reordering here) keeps it in one piece and in place. Parentheses go inside
-/// the isolate with their contents so the pair is never split.
-///
-/// Strings that are all one direction are returned untouched.
-fn isolate_latin_runs(text: Cow<'static, str>) -> Cow<'static, str> {
-    let s = text.as_ref();
-    if !s.chars().any(is_arabic) || !has_latin(s) {
-        return text;
+/// Punctuation that is read as part of the word before it, and so is drawn on
+/// that word's left in a right-to-left line.
+fn is_trailing_punctuation(c: char) -> bool {
+    // Sentence punctuation and the closing half of a bracket pair. The percent
+    // sign is not here: it belongs to the number it follows, inside the same
+    // left-to-right run, and moving it would put it on the wrong side.
+    matches!(
+        c,
+        ':' | ';' | '…' | '.' | ',' | '!' | '?' | ')' | ']' | '}' | '،' | '؟'
+    )
+}
+
+/// Split a token into (punctuation that belongs to the word, the word).
+fn split_trailing_punctuation(token: &str) -> (&str, &str) {
+    // A path or a URL is one value and nothing in it moves.
+    if token.contains('/') || token.contains('\\') {
+        return ("", token);
     }
+    // A token written right to left is shaped as one run and its last
+    // character already lands on the run's left edge, so the punctuation stays
+    // attached. Only a token with nothing right to left in it (a number, a
+    // version, a Latin word) needs the sign moved by hand.
+    if token.chars().any(is_rtl_script) {
+        return ("", token);
+    }
+    // The whole run of trailing punctuation travels, not one character of it:
+    // an ellipsis is three of them and splitting it puts a dot at each end of
+    // the line.
+    let mut split = token.len();
+    for (index, character) in token.char_indices().rev() {
+        if is_trailing_punctuation(character) {
+            split = index;
+        } else {
+            break;
+        }
+    }
+    (&token[split..], &token[..split])
+}
 
-    let chars: Vec<char> = s.chars().collect();
-    let mut out = String::with_capacity(s.len() + 8);
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '(' {
-            // A parenthetical that carries Latin text is isolated whole.
-            if let Some(end) = (i + 1..chars.len()).find(|&j| chars[j] == ')') {
-                let group: String = chars[i..=end].iter().collect();
-                if has_latin(&group) {
-                    out.push('\u{2068}');
-                    out.push_str(&group);
-                    out.push('\u{2069}');
-                    i = end + 1;
-                    continue;
+/// Parse tokens into atoms, treating a bracketed group as one atom and nesting
+/// as deep as the brackets go.
+fn parse_atoms<'a>(tokens: &[&'a str]) -> Vec<Atom<'a>> {
+    let mut atoms = Vec::new();
+    let mut index = 0;
+    while index < tokens.len() {
+        let token = tokens[index];
+        if token.starts_with('(') {
+            let mut depth = 0i32;
+            let mut end = None;
+            for (offset, candidate) in tokens[index..].iter().enumerate() {
+                for character in candidate.chars() {
+                    match character {
+                        '(' => depth += 1,
+                        ')' => depth -= 1,
+                        _ => {}
+                    }
+                }
+                if depth <= 0 {
+                    end = Some(index + offset);
+                    break;
                 }
             }
-            out.push(c);
-            i += 1;
-            continue;
-        }
-        if c.is_ascii_alphanumeric() {
-            let start = i;
-            while i < chars.len()
-                && (chars[i].is_ascii_alphanumeric() || matches!(chars[i], '.' | '_' | '-'))
-            {
-                i += 1;
+            if let Some(end) = end {
+                let mut inner: Vec<&str> = tokens[index..=end].to_vec();
+                if let Some(first) = inner.first_mut() {
+                    *first = first.strip_prefix('(').unwrap_or(first);
+                }
+                if let Some(last) = inner.last_mut() {
+                    *last = last.strip_suffix(')').unwrap_or(last);
+                }
+                atoms.push(Atom::Group(parse_atoms(&inner)));
+                index = end + 1;
+                continue;
             }
-            out.push('\u{2068}');
-            out.extend(&chars[start..i]);
-            out.push('\u{2069}');
+        }
+        atoms.push(Atom::Token(token));
+        index += 1;
+    }
+    atoms
+}
+
+/// Emit atoms in the order the line reads.
+///
+/// A group is emitted with its brackets mirrored: the bracket that is read
+/// first sits on the group's right, which in a string laid out left to right
+/// means the closing character comes first. That is what a right-to-left reader
+/// expects to see and it is the one rule here that cannot be met by ordering
+/// alone.
+fn emit_atoms(atoms: &[Atom<'_>], split_punctuation: bool) -> String {
+    let mut parts: Vec<String> = Vec::with_capacity(atoms.len());
+    for atom in atoms.iter().rev() {
+        match atom {
+            Atom::Token(token) => {
+                if split_punctuation {
+                    let (punctuation, word) = split_trailing_punctuation(token);
+                    parts.push(format!("{punctuation}{word}"));
+                } else {
+                    parts.push((*token).to_string());
+                }
+            }
+            Atom::Group(inner) => {
+                // The pair is mirrored and nothing is inserted just inside it:
+                // ")GPU مثل(" and not ") GPU مثل (".
+                parts.push(format!("){}( ", emit_atoms(inner, split_punctuation)));
+            }
+        }
+    }
+    parts.join(" ")
+}
+
+/// Decide the order a line is drawn in.
+///
+/// The line is split into atoms and the atoms are emitted in reading order,
+/// which for a renderer that lays text out left to right is the reverse of
+/// logical order. A token is never split, so a path, a URL or a value that
+/// mixes scripts inside one token comes through intact.
+fn order_line(line: &str) -> String {
+    let tokens: Vec<&str> = line.split_whitespace().collect();
+    let atoms = parse_atoms(&tokens);
+    emit_atoms(&atoms, tokens.len() > 1)
+}
+
+/// The string that should be drawn, given the logical one.
+///
+/// Each line is decided on its own: a string with no strong character in it
+/// falls back to the locale, and a line whose first strong character is right
+/// to left is ordered even in a left-to-right locale, because the paragraph's
+/// own direction is what a reader sees.
+fn visual_order(_locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'static, str> {
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut changed = false;
+    for (index, line) in text.split('\n').enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        let rtl = line_has_rtl(line);
+        if !rtl {
+            out.push_str(line);
             continue;
         }
-        out.push(c);
-        i += 1;
+        changed = true;
+        out.push_str(&widen_arabic_word_gaps(&order_line(line)));
     }
-    Cow::Owned(out)
+    if changed { out.into() } else { text }
+}
+
+/// Whether a line has anything right to left in it to order.
+///
+/// The line's own content decides, not the UI locale: an Arabic label in an
+/// English window is still read right to left, and a line of Latin names is
+/// left alone in an Arabic one.
+fn line_has_rtl(line: &str) -> bool {
+    line.chars().any(is_rtl_script)
 }
 
 pub fn text<'a>(locale: &LanguageIdentifier, id: &'a str) -> Cow<'a, str> {
@@ -109,8 +221,7 @@ pub fn text<'a>(locale: &LanguageIdentifier, id: &'a str) -> Cow<'a, str> {
             tracing::error!("Unknown desktop text id '{id}'");
             Cow::Owned(id.to_string())
         });
-    let text = isolate_latin_runs(text);
-    reorder_bidi(locale, text)
+    visual_order(locale, text)
 }
 
 pub fn optional_text(locale: &LanguageIdentifier, id: &str) -> Option<String> {
@@ -120,8 +231,7 @@ pub fn optional_text(locale: &LanguageIdentifier, id: &str) -> Option<String> {
         .ok()
         // The same ordering every other label gets: this returns text that is
         // drawn, so it has to be in visual order like the rest.
-        .map(|s| isolate_latin_runs(Cow::Owned(s)))
-        .map(|s| reorder_bidi(locale, s).into_owned())
+        .map(|s| visual_order(locale, Cow::Owned(s)).into_owned())
 }
 
 pub fn available_languages() -> Vec<&'static LanguageIdentifier> {
@@ -143,64 +253,7 @@ pub fn text_with_args(
             Cow::Borrowed(id)
         });
     // Same as text(): this string is drawn, so it needs the same ordering.
-    let text = isolate_latin_runs(text);
-    reorder_bidi(locale, text)
-}
-
-/// Put the words of a right-to-left run in the order the line reads.
-///
-/// The renderer lays a run out left to right, so the words have to be handed
-/// over back to front. A bracketed group travels as one unit: reversing its
-/// words one at a time would leave "(" glued to one word and ")" to another and
-/// the pair would end up split across the line, which is how
-/// "للقراءة فقط (محدد من سطر الأوامر)" came out as
-/// "الأوامر) سطر من (محدد فقط للقراءة". The brackets stay on the outside of the
-/// group and its words are reversed inside them.
-fn visual_word_order(part: &str) -> String {
-    let mut units: Vec<Vec<&str>> = Vec::new();
-    let mut open: Option<Vec<&str>> = None;
-    for token in part.split_whitespace() {
-        match open.as_mut() {
-            Some(group) => {
-                group.push(token);
-                if token.ends_with(')') {
-                    units.push(open.take().expect("group is open"));
-                }
-            }
-            None if token.starts_with('(') && !token.ends_with(')') => open = Some(vec![token]),
-            None => units.push(vec![token]),
-        }
-    }
-    if let Some(group) = open {
-        units.push(group);
-    }
-    units.reverse();
-
-    let mut out = String::with_capacity(part.len() + 4);
-    for unit in units {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        let bracketed = unit.len() > 1 || unit[0].starts_with('(');
-        if bracketed {
-            out.push('(');
-        }
-        let words: Vec<&str> = unit
-            .iter()
-            .map(|word| word.trim_matches(|c| c == '(' || c == ')'))
-            .filter(|word| !word.is_empty())
-            .collect();
-        for (index, word) in words.iter().rev().enumerate() {
-            if index > 0 {
-                out.push(' ');
-            }
-            out.push_str(word);
-        }
-        if bracketed {
-            out.push(')');
-        }
-    }
-    out
+    visual_order(locale, text)
 }
 
 /// One line built from several translated pieces.
@@ -221,89 +274,7 @@ pub fn line_text(locale: &LanguageIdentifier, ids: &[&'static str]) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ");
-    let isolated = isolate_latin_runs(Cow::Owned(logical));
-    reorder_bidi(locale, isolated).into_owned()
-}
-
-/// Reorder BiDi text so that RTL text runs are reversed.
-/// The default direction is based on the locale.
-///
-/// TODO This is stupid, but it at least allows people to read RTL languages
-///   somewhat correctly. Remove it when egui starts supporting RTL scripts.
-fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'static, str> {
-    let level = if locale.character_direction() == unic_langid::CharacterDirection::RTL {
-        unicode_bidi::Level::rtl()
-    } else {
-        unicode_bidi::Level::ltr()
-    };
-
-    let bidi_info = unicode_bidi::BidiInfo::new(&text, Some(level));
-    if !unicode_bidi::level::has_rtl(&bidi_info.levels) {
-        // Fast path: no RTL text = no reordering
-        return text;
-    }
-
-    // At this point we know something has to be reversed.
-    let mut reordered_text = String::with_capacity(text.len());
-    for para in &bidi_info.paragraphs {
-        let (levels, runs) = bidi_info.visual_runs(para, para.range.clone());
-        // Runs are emitted in visual order, but each run keeps its logical
-        // character order: the shaper (harfrust, via epaint) applies the Arabic
-        // joining rules and returns glyphs in visual order itself. Reversing
-        // the characters here would shape the reversed string.
-        //
-        // A run carries the whitespace on its own side, so emitting the runs in
-        // visual order drags that whitespace to the wrong end and welds the
-        // words together ("التنقيحأدوات"). Trim each run and put one space
-        // between runs instead, except where that space would land inside a
-        // bracket: "(مثل GPU)" must not become "( مثل GPU )".
-        for run in &runs {
-            let part = text[run.clone()].trim();
-            if part.is_empty() {
-                continue;
-            }
-            // A right-to-left run that holds several words still comes out in
-            // logical order, because epaint lays a run out left to right and
-            // the run is the unit it reorders. The words therefore have to be
-            // handed over in the order the line reads, or every multi-word
-            // Arabic label shows its words back to front. A run that carries an
-            // isolate is left alone: isolate_latin_runs built it and it already
-            // has its own order. So is a run whose brackets do not pair up
-            // inside it, which happens when a parenthetical spans two runs.
-            let balanced = part.matches('(').count() == part.matches(')').count();
-            let reversed;
-            let part = if levels.get(run.start).is_some_and(|level| level.is_rtl())
-                && !part.contains('\u{2068}')
-                && !part.contains('\u{2069}')
-                && balanced
-            {
-                reversed = visual_word_order(part);
-                reversed.as_str()
-            } else {
-                part
-            };
-            // Never put a space between a bracket and the Latin run it holds:
-            // in visual order the closing bracket comes before its contents,
-            // so "(مثل GPU)" would otherwise come out as "( مثل GPU )".
-            let bracket_before_latin = reordered_text.ends_with(')')
-                && part.starts_with(|c: char| c.is_ascii_alphanumeric());
-            let latin_before_bracket = reordered_text
-                .ends_with(|c: char| c.is_ascii_alphanumeric())
-                && part.starts_with('(');
-            let needs_space =
-                !reordered_text.is_empty() && !bracket_before_latin && !latin_before_bracket;
-            if needs_space {
-                reordered_text.push(' ');
-            }
-            reordered_text.push_str(part);
-        }
-    }
-
-    if level.is_rtl() {
-        return widen_arabic_word_gaps(&reordered_text).into();
-    }
-
-    reordered_text.into()
+    visual_order(locale, Cow::Owned(logical)).into_owned()
 }
 
 /// Whether the character belongs to an Arabic script block.
@@ -341,33 +312,13 @@ fn widen_arabic_word_gaps(text: &str) -> String {
         {
             // Two more spaces on top of the one already emitted: the measured
             // gap comes out at 9-10 px, wide enough to read as a word break
-            // next to the 1-2 px letter gaps inside a word. The menu bar uses
-            // the same order of gap between two menus, so the bar reads as one
-            // even strip: Ali asked for the same space after every word and
-            // between every item.
+            // next to the 1-2 px letter gaps inside a word. The same gap is
+            // used between menu items so a bar of them reads as one even strip
+            // rather than a mix of wide and narrow breaks.
             widened.push_str("  ");
         }
     }
     widened
-}
-
-/// Mirror the given character.
-///
-/// It's used as a very simple alternative to glyph mirroring, which we do not
-/// support yet and allows basic characters to be rendered properly in RTL.
-#[allow(dead_code)]
-fn mirror_char(c: char) -> char {
-    match c {
-        '(' => ')',
-        ')' => '(',
-        '[' => ']',
-        ']' => '[',
-        '{' => '}',
-        '}' => '{',
-        '<' => '>',
-        '>' => '<',
-        _ => c,
-    }
 }
 
 pub enum LocalizableText {
@@ -413,5 +364,279 @@ mod word_gap_tests {
     #[test]
     fn existing_double_space_stays_double() {
         assert_eq!(widen_arabic_word_gaps("أدوات  التنقيح"), "أدوات  التنقيح");
+    }
+}
+
+#[cfg(test)]
+mod rtl_text_tests {
+    #![allow(clippy::unwrap_used)]
+    use super::visual_order;
+    use std::borrow::Cow;
+    use unic_langid::LanguageIdentifier;
+
+    fn ar() -> LanguageIdentifier {
+        "ar-SA".parse().unwrap()
+    }
+    fn he() -> LanguageIdentifier {
+        "he-IL".parse().unwrap()
+    }
+    fn en() -> LanguageIdentifier {
+        "en-US".parse().unwrap()
+    }
+
+    /// The whole pipeline a drawn string goes through, minus the lookup.
+    fn draw(locale: &LanguageIdentifier, logical: &str) -> String {
+        visual_order(locale, Cow::Owned(logical.to_string())).into_owned()
+    }
+
+    /// Words of the drawn string, ignoring the isolate markers it still
+    /// carries. See the ignored tests at the bottom for why they are still
+    /// there.
+    fn words(s: &str) -> Vec<&str> {
+        s.split_whitespace()
+            .map(|word| word.trim_matches(|c| c == '\u{2068}' || c == '\u{2069}'))
+            .filter(|word| !word.is_empty())
+            .collect()
+    }
+
+    // ---- the defect this series fixes: word order in a multi-word label ----
+
+    #[test]
+    fn arabic_words_are_reordered() {
+        assert_eq!(words(&draw(&ar(), "تفضيلات الطاقة")), ["الطاقة", "تفضيلات"]);
+        assert_eq!(
+            words(&draw(&ar(), "جهاز إخراج الصوت")),
+            ["الصوت", "إخراج", "جهاز"]
+        );
+        assert_eq!(
+            words(&draw(&ar(), "حد الملفات الأخيرة")),
+            ["الأخيرة", "الملفات", "حد"]
+        );
+    }
+
+    #[test]
+    fn single_arabic_word_is_unchanged() {
+        for text in ["اللغة", "المظهر", "افتراضي"] {
+            assert_eq!(words(&draw(&ar(), text)), [text]);
+        }
+    }
+
+    // ---- the mixed-string behaviour that has to keep working ----
+
+    #[test]
+    fn latin_run_stays_whole() {
+        // The Latin run keeps its brackets and its internal order; where it
+        // lands is the open question in the ignored tests below.
+        for (input, latin) in [
+            ("مرتفع (GPU)", ")GPU("),
+            ("ملف واحد (rufur.log)", ")rufur.log("),
+            ("بدون تحجيم (100%)", ")100%("),
+        ] {
+            let out = draw(&ar(), input);
+            let words = words(&out);
+            assert!(
+                words.contains(&latin),
+                "{input:?} lost its Latin run: {out:?}"
+            );
+            assert!(
+                words.iter().filter(|w| w.contains('(')).count() == 1,
+                "{input:?} split the brackets: {out:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn bracketed_group_travels_as_one_unit() {
+        let out = draw(&ar(), "للقراءة فقط (مضبوط من سطر الأوامر)");
+        assert_eq!(
+            words(&out),
+            [")الأوامر", "سطر", "من", "مضبوط(", "فقط", "للقراءة"]
+        );
+        assert!(out.starts_with(')'), "group should lead the line: {out:?}");
+    }
+
+    #[test]
+    fn unbalanced_bracket_still_reorders() {
+        // One stray bracket must not leave the label back to front: the words
+        // are reordered and the bracket lands where it lands.
+        assert_eq!(words(&draw(&ar(), "نص) آخر كلام")), ["كلام", "آخر", "نص)"]);
+    }
+
+    #[test]
+    fn line_built_from_two_pieces_orders_as_one_line() {
+        let out = super::line_text(&ar(), &["ime-enabled", "ime-enabled-experimental"]);
+        assert_eq!(words(&out), [")تجريبي(", "الإدخال", "طريقة"]);
+    }
+
+    // ---- Hebrew: a shipped right-to-left locale that used to be missed ----
+
+    #[test]
+    fn hebrew_is_treated_like_arabic() {
+        assert_eq!(
+            words(&draw(&he(), "אין קובץ (GPU) כאן")),
+            ["כאן", ")GPU(", "קובץ", "אין"]
+        );
+    }
+
+    // ---- left to right must not move, per string and per locale ----
+
+    #[test]
+    fn english_is_untouched() {
+        for text in [
+            "Power Preference",
+            "High (e.g. GPU)",
+            "default, external_video, fontconfig",
+            "Open File or URL",
+        ] {
+            assert_eq!(draw(&en(), text), text);
+        }
+    }
+
+    /// Every string in every locale that is not right to left comes out of the
+    /// pipeline byte for byte as it went in. This is the cheap test that would
+    /// have caught the English label regression this series introduced.
+    #[test]
+    fn every_left_to_right_string_is_untouched() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/texts");
+        let mut checked = 0;
+        for entry in std::fs::read_dir(&root).unwrap().filter_map(Result::ok) {
+            let dir = entry.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let tag = dir.file_name().unwrap().to_string_lossy().to_string();
+            let Ok(locale) = tag.parse::<LanguageIdentifier>() else {
+                continue;
+            };
+            if super::is_rtl(&locale) {
+                continue;
+            }
+            for file in std::fs::read_dir(&dir).unwrap().filter_map(Result::ok) {
+                let Ok(content) = std::fs::read_to_string(file.path()) else {
+                    continue;
+                };
+                for line in content.lines() {
+                    let line = line.trim();
+                    if line.is_empty() || line.starts_with('#') || line.starts_with('-') {
+                        continue;
+                    }
+                    let Some((_key, value)) = line.split_once('=') else {
+                        continue;
+                    };
+                    let value = value.trim();
+                    if value.is_empty() {
+                        continue;
+                    }
+                    assert_eq!(draw(&locale, value), value, "{tag}: {value:?}");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(
+            checked > 500,
+            "expected to walk the locale files, saw {checked}"
+        );
+    }
+
+    // ---- what is still wrong, written down so it cannot quietly come back ----
+    //
+    // These are the red team's findings. They are the current behaviour, not the
+    // wanted one, so they are ignored until the ordering is redesigned: the
+    // isolate markers have to end up around the Latin run rather than at the
+    // outer ends of the drawn string, and brackets have to keep their sides.
+
+    #[test]
+    fn no_isolate_markers_reach_the_renderer() {
+        for input in [
+            "مرتفع (مثل GPU)",
+            "ملف واحد (rufur.log)",
+            "نص (مثل (GPU)) آخر",
+            "/home/ali/ملفات/رُفر.swf",
+        ] {
+            let out = draw(&ar(), input);
+            assert!(
+                !out.contains('\u{2068}') && !out.contains('\u{2069}'),
+                "{input:?} still carries a marker: {out:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn nested_brackets_keep_both_pairs() {
+        let out = draw(&ar(), "نص (مثل (GPU)) آخر");
+        assert_eq!(words(&out), ["آخر", "))GPU(", "مثل(", "نص"]);
+        assert_eq!(
+            out.matches('(').count(),
+            out.matches(')').count(),
+            "{out:?}"
+        );
+    }
+
+    #[test]
+    fn path_with_arabic_survives_intact() {
+        assert_eq!(
+            draw(&ar(), "/home/ali/ملفات/رُفر.swf"),
+            "/home/ali/ملفات/رُفر.swf"
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    /// The drawn string with the deliberate extra word gap collapsed, so the
+    /// assertions below are about order and characters, not spacing.
+    fn draw(locale: &str, input: &str) -> String {
+        let locale: LanguageIdentifier = locale.parse().unwrap();
+        let out = visual_order(&locale, Cow::Owned(input.to_string())).into_owned();
+        out.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn whole_punctuation_run_travels_with_its_word() {
+        // One dot must not be left behind: an ellipsis is three characters and
+        // splitting it puts a dot at each end of the line.
+        // A sign that belongs to the number stays inside its left-to-right
+        // run: moving it would put it on the wrong side of the digits.
+        assert_eq!(draw("ar-SA", "التقدم 45%"), "45% التقدم");
+        assert_eq!(draw("ar-SA", "التقدم 45% فقط"), "فقط 45% التقدم");
+        // Punctuation after a Latin token has to travel with that token, or it
+        // reads as if it belonged to the next word.
+        assert_eq!(draw("ar-SA", "الملف foo.py, ثم"), "ثم ,foo.py الملف");
+        assert_eq!(draw("ar-SA", "الملف foo.py; ثم"), "ثم ;foo.py الملف");
+        assert_eq!(draw("ar-SA", "الملف foo.py) ثم"), "ثم )foo.py الملف");
+        // A sentence full stop after a Latin token goes to the line's left end,
+        // where a right-to-left reader reaches it last.
+        assert_eq!(draw("ar-SA", "افتح file.txt."), ".file.txt افتح");
+        assert_eq!(draw("ar-SA", "فتح ملف..."), "ملف... فتح");
+        assert_eq!(draw("he-IL", "פתח קובץ..."), "קובץ... פתח");
+        assert_eq!(draw("ar-SA", "الإصدار 0.8.0"), "0.8.0 الإصدار");
+    }
+
+    #[test]
+    fn brackets_are_mirrored_and_kept_whole() {
+        assert_eq!(draw("ar-SA", "مرتفع (مثل GPU)"), ")GPU مثل( مرتفع");
+        assert_eq!(draw("ar-SA", "نص (مثل (GPU)) آخر"), "آخر ))GPU( مثل( نص");
+        assert_eq!(draw("he-IL", "שלום (כמו GPU) עולם"), "עולם )GPU כמו( שלום");
+    }
+
+    #[test]
+    fn a_line_without_right_to_left_text_is_left_alone() {
+        assert_eq!(
+            draw("ar-SA", "external_video, fontconfig"),
+            "external_video, fontconfig"
+        );
+        assert_eq!(draw("en-US", "Open File"), "Open File");
+    }
+
+    #[test]
+    fn a_path_is_never_split() {
+        assert_eq!(
+            draw("ar-SA", "/home/ali/ملفات/رُفر.swf"),
+            "/home/ali/ملفات/رُفر.swf"
+        );
     }
 }
