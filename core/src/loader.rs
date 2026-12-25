@@ -1586,7 +1586,7 @@ pub fn load_netstream<'gc>(
                         match chunk {
                             Ok(Some(mut data)) => stream.load_buffer(uc, &mut data),
                             Ok(None) => stream.finish_buffer(),
-                            Err(err) => stream.report_error(err),
+                            Err(err) => stream.report_error(uc, err),
                         }
                         Ok(())
                     })?;
@@ -1608,7 +1608,7 @@ pub fn load_netstream<'gc>(
                 player.lock().unwrap().update(|uc| {
                     let stream = stream.fetch(uc);
 
-                    stream.report_error(response.error);
+                    stream.report_error(uc, response.error);
                     Ok(())
                 })
             }

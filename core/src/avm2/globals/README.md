@@ -78,7 +78,7 @@ See `flash/display/Loader.as` and `flash/display/loader.rs` for an example.
 
 Similarly, you can also call methods of ActionScript objects from Rust code by
 annotating methods with `[Ruffle(NativeCallable)]` and using `Value::call_method`.
-See `flash/utils/Proxy.as` and `proxy_object.rs` for example usage.
+See `flash/utils/Proxy.as` and `core/src/avm2/object/proxy_object.rs` for example usage.
 
 ## `[Ruffle(FastCall)]` annotation
 

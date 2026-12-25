@@ -1,0 +1,23 @@
+// See test.as. Frame 1 starts a NetStream on a source that does not exist and then
+// stops. Frames 2 and 3 are only reached if the stream's failure reaches the content.
+Swf(
+    version: 8,
+    frame_rate: 12,
+    tags: [
+        FileAttributes(),
+        SetBackgroundColor("#FFFFFF"),
+
+        // Frame 1
+        DoAction(Rascal(file: "test.as")),
+        ShowFrame,
+
+        // Frame 2
+        DoAction(Rascal(file: "frame2.as")),
+        ShowFrame,
+
+        // Frame 3
+        DoAction(Rascal(file: "frame3.as")),
+        ShowFrame,
+        End,
+    ],
+)

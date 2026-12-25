@@ -2,6 +2,7 @@ use crate::player_ext::PlayerExporterExt;
 use anyhow::Result;
 use clap::Parser;
 use ruffle_core::Player;
+use ruffle_render::quality::StageQuality;
 use ruffle_render_wgpu::clap::{GraphicsBackend, PowerPreference};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
@@ -93,6 +94,17 @@ pub struct Opt {
     #[clap(flatten)]
     pub size: SizeOpt,
 
+    /// Stage quality to render at, the same values a test's `test.toml` accepts
+    /// under `[player_options] with_renderer = { quality = ... }`.
+    /// Defaults to `high`, matching the player's default when no quality is given.
+    #[clap(
+        long = "quality",
+        default_value = "high",
+        value_parser = parse_quality,
+        value_name = "QUALITY"
+    )]
+    pub quality: StageQuality,
+
     /// Force the main timeline to play, bypassing "Click to Play" buttons and similar restrictions.
     /// This can help automate playback in some SWFs, but may break or alter content that expects user interaction.
     /// Use with caution: enabling this may cause some movies to behave incorrectly.
@@ -112,4 +124,12 @@ pub struct Opt {
     /// TODO Unused, remove after some time
     #[clap(long, action, hide = true)]
     pub skip_unsupported: bool,
+}
+
+/// Parse a stage quality the way a `test.toml` does, so both accept the same names.
+/// The comparison ignores case, unlike `test.toml`, because this is typed on a command line.
+fn parse_quality(s: &str) -> Result<StageQuality, String> {
+    StageQuality::from_str(&s.to_ascii_lowercase()).map_err(|_| {
+        format!("unknown quality: {s} (expected one of low, medium, high, best, 8x8, 8x8linear, 16x16, 16x16linear)")
+    })
 }

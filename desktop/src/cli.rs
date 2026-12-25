@@ -36,7 +36,7 @@ fn get_default_cache_directory() -> std::path::PathBuf {
 
 #[derive(Parser, Debug, Clone)]
 #[clap(
-    name = "Ruffle",
+    name = "Rufur",
     author,
     version = RUFFLE_VERSION,
     subcommand_negates_reqs = true
@@ -137,11 +137,11 @@ pub struct Opt {
     #[clap(long, default_value_os_t=get_default_save_directory())]
     pub save_directory: std::path::PathBuf,
 
-    /// Location of a directory to store Ruffle configuration.
+    /// Location of a directory to store Rufur configuration.
     #[clap(long, default_value_os_t=get_default_config_directory())]
     pub config: std::path::PathBuf,
 
-    /// Directory that contains non-essential files created by Ruffle.
+    /// Directory that contains non-essential files created by Rufur.
     ///
     /// This directory can be deleted without affecting functionality.
     #[clap(long, default_value_os_t=get_default_cache_directory())]

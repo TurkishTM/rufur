@@ -23,11 +23,8 @@ different is not on `master` yet:
   do not join.
 - **Bidirectional text.** Mixed Arabic and Latin text is laid out in logical
   order rather than by the Unicode bidirectional algorithm.
-- **Exporter stage quality.** There is no flag to render at the quality a movie
-  asks for, which a pixel comparison against Flash Player needs.
 
-Each of those is tracked in the issue tracker, and [docs/PLAN.md](docs/PLAN.md)
-says what order they come in and how each one is proved.
+Each of those is tracked in the issue tracker.
 
 If you want to play Flash content today, Ruffle is the finished player and Rufur
 is not yet better than it.
@@ -52,9 +49,7 @@ The tests, the lints and the other checks CI runs are listed in
 
 ## The documents
 
-- [docs/PLAN.md](docs/PLAN.md) - what Rufur is for, the phases, and how a change
-  is proved.
-- [docs/TEAM.md](docs/TEAM.md) - the gate every change passes before it lands.
+- [CONTRIBUTING.md](CONTRIBUTING.md) - the gate every change passes before it lands.
 
 ## Issues and contributions
 

@@ -1,0 +1,6 @@
+ReferenceError: Error #1065: Variable Nope is not defined.
+In SecondFrameChild class initializer
+In SecondFrameChild script initializer
+Constructed SecondFrameChild
+In FourthFrameChild class initializer
+In FourthFrameChild script initializer

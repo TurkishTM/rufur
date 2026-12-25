@@ -399,6 +399,51 @@ impl<'gc> Font<'gc> {
         ))
     }
 
+    /// Applies a `DefineFontInfo` code table to this font.
+    ///
+    /// `DefineFont` (v1) stores no character code per glyph; the codes arrive
+    /// in the `DefineFontInfo` tag that follows it, one per glyph in glyph
+    /// order. `FontData` sits in a `Gc` with no interior mutability, so the
+    /// glyphs are cloned into a new font: a large font roughly doubles its
+    /// glyph memory until the old copy is collected.
+    ///
+    /// Returns `self` unchanged for a font with no glyph list to map, and
+    /// ignores table entries past the last glyph.
+    pub fn with_code_table(self, gc_context: &Mutation<'gc>, code_table: &[u16]) -> Font<'gc> {
+        let GlyphSource::Memory {
+            glyphs,
+            kerning_pairs,
+            metrics,
+            ..
+        } = &self.0.glyphs
+        else {
+            return self;
+        };
+
+        let code_point_to_glyph = code_table
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index < glyphs.len())
+            .map(|(index, code_point)| (*code_point, index))
+            .collect();
+
+        Font(Gc::new(
+            gc_context,
+            FontData {
+                glyphs: GlyphSource::Memory {
+                    glyphs: glyphs.clone(),
+                    code_point_to_glyph,
+                    kerning_pairs: kerning_pairs.clone(),
+                    metrics: *metrics,
+                },
+                descriptor: self.0.descriptor.clone(),
+                font_type: self.0.font_type,
+                has_layout: self.0.has_layout,
+                is_define_font_1: self.0.is_define_font_1,
+            },
+        ))
+    }
+
     pub fn from_font2_tag(
         gc_context: &Mutation<'gc>,
         renderer: &mut dyn RenderBackend,
@@ -617,5 +662,116 @@ impl<'gc> FontLike<'gc> for Font<'gc> {
 
     fn font_type(&self) -> FontType {
         self.0.font_type
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gc_arena::{Arena, Static};
+    use ruffle_render::backend::ViewportDimensions;
+    use ruffle_render::backend::null::NullRenderer;
+
+    /// A `DefineFont` (v1) font: `count` glyphs and no character codes, which
+    /// is all the tag itself carries.
+    fn font1(id: u16, count: usize) -> swf::Font1 {
+        swf::Font1 {
+            id,
+            glyphs: vec![Vec::new(); count],
+        }
+    }
+
+    fn renderer() -> NullRenderer {
+        NullRenderer::new(ViewportDimensions {
+            width: 100,
+            height: 80,
+            scale_factor: 1.0,
+        })
+    }
+
+    /// Identity of the glyph a character resolves to, for comparing two of
+    /// them without depending on glyph internals.
+    fn glyph_ptr(font: &Font<'_>, c: char) -> Option<*const Glyph> {
+        match font.get_glyph_for_char(c)? {
+            GlyphRef::Direct(glyph) => Some(glyph as *const Glyph),
+            GlyphRef::Ref(glyph) => Some(&*glyph as *const Glyph),
+        }
+    }
+
+    #[test]
+    fn code_table_maps_characters_to_font1_glyphs() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let mut renderer = renderer();
+            let font = Font::from_font1_tag(gc_context, &mut renderer, font1(7, 2));
+
+            // Without the table nothing resolves, which is what drops the text
+            // from layout.
+            assert!(font.get_glyph_for_char('A').is_none());
+            assert!(font.get_glyph_for_char('B').is_none());
+
+            let font = font.with_code_table(gc_context, &[b'A'.into(), b'B'.into()]);
+
+            assert!(font.get_glyph_for_char('A').is_some());
+            assert!(font.get_glyph_for_char('B').is_some());
+            // Each code names its own glyph, in glyph order.
+            assert_ne!(glyph_ptr(&font, 'A'), glyph_ptr(&font, 'B'));
+            assert_eq!(glyph_ptr(&font, 'A'), glyph_ptr(&font, 'A'));
+            // A character the table does not name still resolves to nothing.
+            assert!(font.get_glyph_for_char('C').is_none());
+            // The rest of the font is untouched.
+            assert_eq!(font.descriptor().name(), "");
+            assert!(!font.has_layout());
+            assert!(font.is_define_font_1());
+            assert!(font.get_glyph(0).is_some());
+            assert!(font.get_glyph(1).is_some());
+            assert!(font.get_glyph(2).is_none());
+            Static(())
+        });
+    }
+
+    #[test]
+    fn code_table_entries_past_the_last_glyph_are_ignored() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let mut renderer = renderer();
+            let font = Font::from_font1_tag(gc_context, &mut renderer, font1(9, 1));
+
+            let font = font.with_code_table(gc_context, &[b'A'.into(), b'B'.into()]);
+
+            assert!(font.get_glyph_for_char('A').is_some());
+            // Only one glyph exists, so the second code names no glyph.
+            assert!(font.get_glyph_for_char('B').is_none());
+            Static(())
+        });
+    }
+
+    #[test]
+    fn empty_code_table_leaves_a_font1_unmapped() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let mut renderer = renderer();
+            let font = Font::from_font1_tag(gc_context, &mut renderer, font1(11, 2));
+
+            let font = font.with_code_table(gc_context, &[]);
+
+            assert!(font.get_glyph_for_char('A').is_none());
+            assert!(font.get_glyph(0).is_some());
+            Static(())
+        });
+    }
+
+    #[test]
+    fn code_table_does_not_touch_a_font_without_glyphs() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let font = Font::empty_font(
+                gc_context,
+                FontDescriptor::from_parts("Empty", false, false),
+                FontType::Embedded,
+            );
+
+            let font = font.with_code_table(gc_context, &[b'A'.into()]);
+
+            assert!(!font.has_glyphs());
+            assert!(font.get_glyph_for_char('A').is_none());
+            Static(())
+        });
     }
 }

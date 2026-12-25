@@ -50,8 +50,13 @@ thread_local! {
 static GLOBAL: tracing_tracy::client::ProfiledAllocator<std::alloc::System> =
     tracing_tracy::client::ProfiledAllocator::new(std::alloc::System, 0);
 
+/// Name this build gives itself.
+pub(crate) static RUFUR_NAME: &str = "Rufur";
+
+/// `<version>-<channel> (<commit> <commit date>)`, as `--version` and the
+/// about dialog report it.
 static RUFFLE_VERSION: &str = concat!(
-    env!("CARGO_PKG_VERSION"),
+    env!("RUFUR_VERSION"),
     "-",
     env!("CFG_RELEASE_CHANNEL"),
     " (",
@@ -87,9 +92,9 @@ fn panic_hook(info: &PanicHookInfo) {
 
     if rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("Ruffle")
+        .set_title(RUFUR_NAME)
         .set_description(format!(
-            "Ruffle has encountered a fatal error, this is a bug.\n\n\
+            "Rufur has encountered a fatal error, this is a bug.\n\n\
             {message}\n\n\
             Please report this to us so that we can fix it. Thank you!\n\
             Pressing Yes will open a browser window."

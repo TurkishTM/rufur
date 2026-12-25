@@ -374,6 +374,10 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
                 height = max_size;
                 width = (max_size as f32 * ratio) as u32;
             }
+            // A very wide or very tall bitmap can scale the other dimension to zero,
+            // which wgpu rejects ("Dimension X/Y is zero"). Keep at least one pixel.
+            let width = width.max(1);
+            let height = height.max(1);
             let resized = image::imageops::resize(&image, width, height, FilterType::CatmullRom);
             *bitmap = Bitmap::new(width, height, BitmapFormat::Rgba, resized.into_raw());
             true

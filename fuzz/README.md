@@ -25,9 +25,8 @@ cargo fuzzer --help
 - `fuzz_targets/` — libFuzzer entry points (one `.rs` file per target)
 - `fuzz_targets_afl/` — AFL++ entry points for the same targets
 - `src/` — the actual fuzzing logic shared by both engines
-- `corpus/` — seed inputs used by the fuzzers, organized per `corpuses.toml`
 - `corpuses.toml` — maps each target to its corpus subdirectory
-- `out/`, `artifacts/`, `target/` — generated output (git-ignored)
+- `corpus/`, `out/`, `artifacts/`, `target/` - generated output (git-ignored); `corpus/` is filled by `cargo fuzzer prepare` from `corpuses.toml`
 
 ## Adding a new target
 
