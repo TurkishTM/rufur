@@ -1,3 +1,6 @@
+// The shaping passes that use this land next; the allow goes away with the FontLike hook.
+#[allow(dead_code)]
+mod arabic_shaping;
 mod atlas;
 mod font_descriptor;
 mod font_face;
