@@ -515,7 +515,7 @@ impl ApplicationHandler<RuffleEvent> for App {
                     self, EventLoopExtStartupNotify, WindowAttributesExtStartupNotify,
                 };
                 use winit::platform::wayland::WindowAttributesExtWayland;
-                window_attributes = window_attributes.with_name("rs.ruffle.Ruffle", "main");
+                window_attributes = window_attributes.with_name("rs.rufur.Rufur", "main");
                 if let Some(token) = event_loop.read_token_from_env() {
                     startup_notify::reset_activation_token_env();
                     window_attributes = window_attributes.with_activation_token(token);

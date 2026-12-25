@@ -10,13 +10,13 @@ version.workspace = true
 
 [package.metadata.winresource]
 # https://learn.microsoft.com/en-us/windows/win32/menurc/stringfileinfo-block
-ProductName = "Ruffle"
+ProductName = "Rufur"
 FileDescription = "Adobe Flash Player emulator"
-CompanyName = "Ruffle LLC"
+CompanyName = "Rufur"
 LegalCopyright = "Copyright © 2018 Ruffle LLC and Ruffle contributors"
 # InternalName should be the same as the module name
 InternalName = "ruffle_desktop"
-OriginalFilename = "ruffle.exe"
+OriginalFilename = "rufur.exe"
 
 [lints]
 workspace = true

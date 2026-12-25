@@ -1,4 +1,4 @@
-preferences-dialog = Podešavanja Ruffle-a
+preferences-dialog = Podešavanja Rufur-a
 preference-locked-by-cli = Samo za čitanje (podešava se pomoću komandne linije)
 graphics-backend = Grafički bekend sistem
 graphics-backend-default = Podrazumevano
@@ -22,8 +22,8 @@ theme-system = Sistemska podrazumevana vrednost
 theme-light = Svetla
 theme-dark = Tamna
 gamemode-tooltip =
-    GameMode privremeno primenjuje skup optimizacija na vaš računar i/ili Ruffle.
-    Ruffle zahteva GameMode samo prilikom reprodukcije filma.
+    GameMode privremeno primenjuje skup optimizacija na vaš računar i/ili Rufur.
+    Rufur zahteva GameMode samo prilikom reprodukcije filma.
 gamemode-default = Podrazumevano
 gamemode-default-tooltip = GameMode će biti omogućen samo kada je podešavanje napajanja podešeno na visoko.
 # See for context https://wiki.archlinux.org/title/Input_method

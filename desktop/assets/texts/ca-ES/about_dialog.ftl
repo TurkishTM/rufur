@@ -1,4 +1,4 @@
-about-ruffle = Quant a Ruffle
+about-ruffle = Quant a Rufur
 about-ruffle-version = Versió
 about-ruffle-channel = Canal
 about-ruffle-build-time = Data de compilació

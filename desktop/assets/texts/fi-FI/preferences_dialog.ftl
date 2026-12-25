@@ -1,4 +1,4 @@
-preferences-dialog = Rufflen asetukset
+preferences-dialog = Rufurn asetukset
 preference-locked-by-cli = Vain luku (komentorivin asettama)
 graphics-backend = Grafiikan taustajärjestelmä
 graphics-backend-default = Oletus

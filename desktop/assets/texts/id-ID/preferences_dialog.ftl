@@ -1,4 +1,4 @@
-preferences-dialog = Pengaturan Ruffle
+preferences-dialog = Pengaturan Rufur
 preference-locked-by-cli = Mode Hanya-Baca (Ditetapkan oleh CLI)
 graphics-backend = Backend Grafik
 graphics-backend-default = Default
@@ -24,8 +24,8 @@ theme-dark = Gelap
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = GameMode
 gamemode-tooltip =
-    GameMode menambahkan optimisasi secara sementara pada komputer Anda dan/atau Ruffle.
-    Ruffle hanya meminta GameMode apabila sebuah SWF sedang dimainkan.
+    GameMode menambahkan optimisasi secara sementara pada komputer Anda dan/atau Rufur.
+    Rufur hanya meminta GameMode apabila sebuah SWF sedang dimainkan.
 gamemode-default = Default
 ime-enabled-experimental = (eksperimental)
 ime-enabled-default = Default
