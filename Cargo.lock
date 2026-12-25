@@ -4922,7 +4922,7 @@ dependencies = [
  "ruffle_render",
  "ruffle_render_wgpu",
  "ruffle_video_external",
- "ruffle_video_software",
+ "rufur_video_software",
  "sys-locale",
  "thiserror 2.0.21",
  "tokio",
@@ -5144,7 +5144,7 @@ dependencies = [
  "ruffle_render",
  "ruffle_socket_format",
  "ruffle_video_external",
- "ruffle_video_software",
+ "rufur_video_software",
  "serde",
  "sha2",
  "swfasm",
@@ -5175,7 +5175,7 @@ dependencies = [
  "reqwest",
  "ruffle_render",
  "ruffle_video",
- "ruffle_video_software",
+ "rufur_video_software",
  "sha2",
  "slotmap",
  "swf 0.5.0",
@@ -5186,24 +5186,6 @@ dependencies = [
  "tracing-wasm",
  "wasm-bindgen",
  "web-sys",
-]
-
-[[package]]
-name = "ruffle_video_software"
-version = "0.8.0"
-dependencies = [
- "flate2",
- "h263-rs",
- "h263-rs-deblock",
- "log",
- "nihav_codec_support",
- "nihav_core",
- "nihav_duck",
- "ruffle_render",
- "ruffle_video",
- "slotmap",
- "swf 0.5.0",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5261,6 +5243,24 @@ dependencies = [
 [[package]]
 name = "ruffle_wstr"
 version = "0.8.0"
+
+[[package]]
+name = "rufur_video_software"
+version = "0.8.0"
+dependencies = [
+ "flate2",
+ "h263-rs",
+ "h263-rs-deblock",
+ "log",
+ "nihav_codec_support",
+ "nihav_core",
+ "nihav_duck",
+ "ruffle_render",
+ "ruffle_video",
+ "slotmap",
+ "swf 0.5.0",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "rustc-demangle"

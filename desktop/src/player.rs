@@ -265,7 +265,7 @@ impl ActivePlayer {
             #[cfg(feature = "software_video")]
             {
                 builder =
-                    builder.with_video(ruffle_video_software::backend::SoftwareVideoBackend::new());
+                    builder.with_video(rufur_video_software::backend::SoftwareVideoBackend::new());
             }
         }
 

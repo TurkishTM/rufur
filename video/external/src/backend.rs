@@ -8,7 +8,7 @@ use ruffle_video::VideoStreamHandle;
 use ruffle_video::backend::VideoBackend;
 use ruffle_video::error::Error;
 use ruffle_video::frame::{EncodedFrame, FrameDependency};
-use ruffle_video_software::backend::SoftwareVideoBackend;
+use rufur_video_software::backend::SoftwareVideoBackend;
 use slotmap::SlotMap;
 
 use swf::{VideoCodec, VideoDeblocking};

@@ -37,7 +37,7 @@ tracing-subscriber = { workspace = true }
 # not match your local machine's Vulkan version / image output.
 imgtests = [
     "ruffle_render_wgpu",
-    "ruffle_test_framework/ruffle_video_software",
+    "ruffle_test_framework/rufur_video_software",
     "ruffle_test_framework/ruffle_video_external",
 ]
 freetype = ["ruffle_test_framework/freetype"]
