@@ -1190,13 +1190,15 @@ impl<'gc> EditText<'gc> {
             line.leading()
         };
 
-        let x_start = line
-            .char_x_bounds(local_start)
-            .map(|b| b.0)
+        // A reordered run is drawn right to left, so the selection's first character can sit to
+        // the right of its last one, and a selection that starts inside a run is not bounded by
+        // its two endpoints either. The band spans every character it covers.
+        let span = selection_span((local_start..local_end).filter_map(|p| line.char_x_bounds(p)));
+        let x_start = span
+            .map(|(left, _)| left)
             .unwrap_or_else(|| line_bounds.offset_x());
-        let x_end = line
-            .char_x_bounds(local_end - 1)
-            .map(|b| b.1)
+        let x_end = span
+            .map(|(_, right)| right)
             .unwrap_or_else(|| line_bounds.extent_x());
 
         let width = x_end - x_start;
@@ -1305,7 +1307,7 @@ impl<'gc> EditText<'gc> {
             font.evaluate(
                 text,
                 params,
-                |pos, transform, glyph, advance, x| {
+                |pos, transform, glyph, _advance, _x| {
                     if glyph.renderable(context) {
                         // If it's highlighted, override the color.
                         if matches!(visible_selection, Some(visible_selection) if visible_selection.contains(start + pos)) {
@@ -1325,18 +1327,23 @@ impl<'gc> EditText<'gc> {
                         glyph.render(context);
                         context.transform_stack.pop();
                     }
-
-                    // Update caret position
-                    if let Some(caret) = caret {
-                        if pos == caret {
-                            caret_x = x;
-                        } else if caret > 0 && pos == caret - 1 {
-                            // The caret may be rendered at the end, after all glyphs.
-                            caret_x = x + advance;
-                        }
-                    }
                 },
             );
+
+            // The caret is a position in the text, not a glyph: take it from
+            // the same table the character bounds come from, so the two cannot
+            // disagree. The shaped walk above draws in visual order and would
+            // put the caret inside a right-to-left word.
+            // `caret` above is counted from the start of this box, because that is how the
+            // box was chosen. `caret_x` and every other reader of the position tables counts
+            // from the start of the field, so the box's start is added here, once, at the
+            // point where the two kinds of position meet. Passing the relative index through
+            // unchanged finds no character in any box but the first.
+            if let Some(caret) = caret
+                && let Some(x) = lbox.caret_x(start + caret)
+            {
+                caret_x = x;
+            }
 
             if caret.is_some() {
                 self.render_caret(context, caret_x, caret_height, params.color, render_state);
@@ -1660,22 +1667,16 @@ impl<'gc> EditText<'gc> {
             matrix = matrix.inverse().expect("Invertible layout matrix");
             let local_position = matrix * position;
 
-            if let Some((text, _tf, font, params)) =
-                layout_box.as_renderable_text(self.0.text_spans.borrow().text())
-            {
-                let mut result = 0;
-                font.evaluate(text, params, |pos, _transform, _glyph, advance, x| {
-                    if local_position.x >= x {
-                        if local_position.x > x + (advance / 2) {
-                            result = string_utils::next_char_boundary(text, pos);
-                        } else {
-                            result = pos;
-                        }
-                    }
-                });
-                if let LayoutContent::Text { start, .. } = layout_box.content() {
-                    return Some(result + start);
-                }
+            // Walk the characters in the order they are drawn: a right-to-left
+            // run is drawn from the other end, so its characters are not where
+            // their logical positions are. This is the same table that
+            // `char_index_at_point` reads, so a click gives one answer.
+            if let LayoutContent::Text { start, .. } = layout_box.content() {
+                // A box with no characters (an empty line) has nothing to walk,
+                // and the click belongs at its start. `index_at_x` answers in code units, the
+                // same unit `start` and every position a caller passes back in are counted in,
+                // so nothing is added to it here.
+                return Some(layout_box.index_at_x(local_position.x).unwrap_or(*start));
             }
         }
 
@@ -3690,4 +3691,89 @@ struct EditTextRenderState {
     /// Used for delaying rendering the caret, so that it's
     /// rendered outside of the text mask.
     draw_caret_command: Option<RenderCommand>,
+}
+
+/// The horizontal span a selection covers, as the leftmost start and the rightmost end of the
+/// cells it touches.
+///
+/// The two endpoints are not enough: a run drawn right to left has its first character to the
+/// right of its last one, and a selection that begins inside such a run reaches left past the
+/// cell its first character occupies. Taking the extremes over every cell gives the band the
+/// selection actually covers.
+///
+/// Cells with no width of their own are skipped. A character absorbed into a ligature shares its
+/// neighbour's position and can never change the answer, and a degenerate cell would otherwise
+/// let a selection that covers no ink produce a band.
+fn selection_span(cells: impl Iterator<Item = (Twips, Twips)>) -> Option<(Twips, Twips)> {
+    let mut left: Option<Twips> = None;
+    let mut right: Option<Twips> = None;
+    for (start, end) in cells {
+        if end <= start {
+            continue;
+        }
+        left = Some(left.map_or(start, |left: Twips| left.min(start)));
+        right = Some(right.map_or(end, |right: Twips| right.max(end)));
+    }
+    left.zip(right)
+}
+
+#[cfg(test)]
+mod selection_span_tests {
+    use super::selection_span;
+    use swf::Twips;
+
+    /// The cells a line reports for a run: its char_x and its advance for each position.
+    fn cells(char_x: &[i32], advances: &[i32]) -> Vec<(Twips, Twips)> {
+        char_x
+            .iter()
+            .zip(advances)
+            .map(|(&x, &advance)| (Twips::new(x), Twips::new(x + advance)))
+            .collect()
+    }
+
+    /// `سلام`: the alef is absorbed into the lam-alef, so its cell has no width.
+    const SALAM_X: [i32; 4] = [12, 7, 7, 2];
+    const SALAM_ADV: [i32; 4] = [5, 5, 0, 5];
+
+    /// `ab سلام cd`, the line the fixture uses for the same question.
+    const MIXED_X: [i32; 10] = [2, 7, 12, 27, 22, 22, 17, 32, 37, 42];
+    const MIXED_ADV: [i32; 10] = [5, 5, 5, 5, 5, 0, 5, 5, 5, 5];
+
+    fn span_of(
+        char_x: &[i32],
+        advances: &[i32],
+        range: std::ops::Range<usize>,
+    ) -> Option<(i32, i32)> {
+        let all = cells(char_x, advances);
+        let picked = range.filter_map(|i| all.get(i).copied());
+        selection_span(picked).map(|(left, right)| (left.get(), right.get()))
+    }
+
+    #[test]
+    fn the_whole_word_covers_its_ink() {
+        // The word draws from 2 to 17: seen at 12, lam-alef at 7, meem at 2.
+        assert_eq!(span_of(&SALAM_X, &SALAM_ADV, 0..4), Some((2, 17)));
+    }
+
+    #[test]
+    fn a_selection_that_starts_in_the_run_reaches_left_of_its_first_cell() {
+        // The first two characters are seen and lam-alef. Their first cell is at 12, but the
+        // band has to cover the lam-alef's ink at 7, so the span starts there, not at 12 and
+        // not at zero width.
+        assert_eq!(span_of(&SALAM_X, &SALAM_ADV, 0..2), Some((7, 17)));
+    }
+
+    #[test]
+    fn the_endpoints_alone_are_not_the_span() {
+        // Characters 3 to 9 of the mixed line. The endpoints are 27 and 42, but the cells
+        // between them reach back to 17, and the band has to cover that.
+        assert_eq!(span_of(&MIXED_X, &MIXED_ADV, 3..9), Some((17, 42)));
+    }
+
+    #[test]
+    fn a_cell_with_no_width_cannot_decide_a_band() {
+        // Only the absorbed alef is selected: it covers no ink, so there is no band to draw
+        // rather than a degenerate one.
+        assert_eq!(span_of(&SALAM_X, &SALAM_ADV, 2..3), None);
+    }
 }
