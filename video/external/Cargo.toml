@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 ruffle_render = { path = "../../render" }
 ruffle_video = { path = ".." }
-ruffle_video_software = { path = "../software" }
+rufur_video_software = { path = "../software" }
 slotmap = { workspace = true }
 swf = { path = "../../swf" }
 thiserror = { workspace = true }

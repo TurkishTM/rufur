@@ -4,8 +4,8 @@
 #   * <https://specifications.freedesktop.org/desktop-entry-spec/latest/localized-keys.html>
 #   * <https://freedesktop.org/software/appstream/docs/sect-Quickstart-Translation.html>
 
-DESKTOP_FILE := rs.ruffle.Ruffle.desktop
-METAINFO_FILE := rs.ruffle.Ruffle.metainfo.xml
+DESKTOP_FILE := rs.rufur.Rufur.desktop
+METAINFO_FILE := rs.rufur.Rufur.metainfo.xml
 
 DESKTOP_POT_PATH := locale/$(DESKTOP_FILE).pot
 METAINFO_POT_PATH := locale/$(METAINFO_FILE).pot

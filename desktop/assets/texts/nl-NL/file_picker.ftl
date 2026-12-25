@@ -3,5 +3,5 @@ file-picker-title-open-directory = Open een map
 file-picker-filter-supported = Alle ondersteunde bestanden
 file-picker-filter-swf = SWF (*.swf)
 file-picker-filter-spl = FutureSplash Animator (*.spl)
-file-picker-filter-ruf = Ruffle Bundel (*.ruf)
+file-picker-filter-ruf = Rufur Bundel (*.ruf)
 file-picker-filter-all = Alle bestanden

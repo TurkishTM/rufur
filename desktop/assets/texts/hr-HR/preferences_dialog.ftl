@@ -1,4 +1,4 @@
-preferences-dialog = Postavke Rufflea
+preferences-dialog = Postavke Rufura
 preference-locked-by-cli = Samo za čitanje (postavljeno pomoću CLI-ja)
 graphics-backend = Grafički pozadinski sustav
 graphics-backend-default = Zadano
@@ -12,7 +12,7 @@ enable-openh264 = Omogući OpenH264
 show-license = Prikaži licencu
 openh264-license = OpenH264 licenca
 log-filename-pattern = Naziv datoteke zapisnika
-log-filename-pattern-single-file = Jedna datoteka (ruffle.log)
+log-filename-pattern-single-file = Jedna datoteka (rufur.log)
 log-filename-pattern-with-timestamp = S vremenskom oznakom
 storage-backend = Mjesto spremanja datoteke
 storage-backend-disk = Disk
@@ -26,8 +26,8 @@ theme-dark = Tamna
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = GameMode
 gamemode-tooltip =
-    GameMode privremeno primjenjuje skup optimizacija na vaše računalo i/ili Ruffle.
-    Ruffle zahtijeva GameMode samo kada se reproducira film.
+    GameMode privremeno primjenjuje skup optimizacija na vaše računalo i/ili Rufur.
+    Rufur zahtijeva GameMode samo kada se reproducira film.
 gamemode-default = Zadan
 gamemode-default-tooltip = GameMode će biti omogućen samo kada je postavka napajanja postavljena na visoku.
 # See for context https://wiki.archlinux.org/title/Input_method

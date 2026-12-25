@@ -12,7 +12,7 @@ enable-openh264 = Habilitar OpenH264
 show-license = Mostrar licencia
 openh264-license = Licencia de OpenH264
 log-filename-pattern = Nombre del archivo de registro
-log-filename-pattern-single-file = Archivo soltero (ruffle.log)
+log-filename-pattern-single-file = Archivo soltero (rufur.log)
 log-filename-pattern-with-timestamp = Con marca de la fecha y la hora (UTC)
 storage-backend = Destino del archivo guardado
 storage-backend-disk = Disco
@@ -26,8 +26,8 @@ theme-dark = Oscuro
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = GameMode
 gamemode-tooltip =
-    GameMode aplica temporalmente un set de optimizaciones a tu computadora y/o a Ruffle.
-    Ruffle solicita GameMode solo cuando se está reproduciendo una película.
+    GameMode aplica temporalmente un set de optimizaciones a tu computadora y/o a Rufur.
+    Rufur solicita GameMode solo cuando se está reproduciendo una película.
 gamemode-default = Predeterminado
 gamemode-default-tooltip = GameMode solo estará habilitado cuando la preferencia de poder esté en alto.
 # See for context https://wiki.archlinux.org/title/Input_method

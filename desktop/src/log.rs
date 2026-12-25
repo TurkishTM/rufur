@@ -24,7 +24,7 @@ impl FromStr for FilenamePattern {
 impl FilenamePattern {
     pub fn create_path(self, directory: &Path) -> PathBuf {
         match self {
-            FilenamePattern::SingleFile => directory.join("ruffle.log"),
+            FilenamePattern::SingleFile => directory.join("rufur.log"),
             FilenamePattern::WithTimestamp => {
                 directory.join(Utc::now().format("ruffle_%F_%H-%M-%S.log").to_string())
             }
