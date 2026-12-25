@@ -4,7 +4,7 @@
     <metadata_license>CC0-1.0</metadata_license>
     <project_license>MIT OR Apache-2.0</project_license>
     <name>Rufur</name>
-    <name xml:lang="ar">رَفُر</name>
+    <name xml:lang="ar">رُفِرْ</name>
     <name xml:lang="bs">Rufur</name>
     <name xml:lang="cs">Rufur</name>
     <name xml:lang="de">Rufur</name>
@@ -68,7 +68,7 @@
     <summary xml:lang="zh-TW">播放 Flash 遊戲和 &amp; 動畫</summary>
     <developer id="rs.rufur">
         <name>The Rufur Team</name>
-        <name xml:lang="ar">فريق رَفُر</name>
+        <name xml:lang="ar">فريق رُفِرْ</name>
         <name xml:lang="bs">Rufur Tim</name>
         <name xml:lang="cs">Rufur Tým</name>
         <name xml:lang="de">Das Rufur-Team</name>
@@ -109,7 +109,7 @@
             the security pitfalls that Flash had a reputation for.
             Rufur puts Flash back on the web, where it belongs!
         </p>
-        <p xml:lang="ar">رَفُر هو مشغل فلاش مكتوب في رَسْت. للإستفادة من ضمانات السلامة في رَسْت، يمكننا أن نتجنب جميع المشاكل الأمنية التي اشتهر بها الفلاش بكل ثقة. يضع رَفُر الفلاش مرة أخرى، حيث تنتمي!</p>
+        <p xml:lang="ar">رُفِرْ هو مشغل فلاش مكتوب في رَسْت. للإستفادة من ضمانات السلامة في رَسْت، يمكننا أن نتجنب جميع المشاكل الأمنية التي اشتهر بها الفلاش بكل ثقة. يضع رُفِرْ الفلاش مرة أخرى، حيث تنتمي!</p>
         <p xml:lang="bs">Rufur je emulator Flash Playera napisan u Rustu. Iskorištavanjem Rustovih sigurnosnih garancija, možemo s pouzdanjem izbjeći sve sigurnosne zamke po kojima je Flash bio poznat. Rufur vraća Flash na web, gdje mu je i mjesto!</p>
         <p xml:lang="cs">Rufur je emulátor Flash Player napsaný v Rustu. Využitím bezpečnostních záruk Rustu se můžeme s jistotou vyhnout všem bezpečnostním nástrahám, kterými byl Flash pověstný. Rufur vrací Flash zpět na web, kam patří!</p>
         <p xml:lang="de">Rufur ist ein in Rust geschriebener Flash Player-Emulator. Durch die Nutzung der Sicherheitsgarantien von Rust können wir alle Sicherheitslücken vermeiden, für die Flash bekannt war. Rufur bringt Flash zurück ins Web, wo es hingehört!</p>
@@ -182,7 +182,7 @@
             If you would like to help support this project, we welcome all contributions of any kind –
             even if it's just playing some old games and seeing how well they run.
         </p>
-        <p xml:lang="ar">رَفُر هو مشروع مفتوح المصدر بالكامل يديرونه متطوعون. نحن جميعًا متحمسون للحفاظ على تاريخ الإنترنت، وقد انجذبنا للعمل على هذا المشروع للمساعدة في الحفاظ على العديد من المواقع الإلكترونية والمحتوى الوفير الذي لم يعد متاحًا بعد الآن عندما لا يستطيع المستخدمون تشغيل مشغل الفلاش الرسمي. إذا كنت ترغب في المساعدة في دعم هذا المشروع، فنحن نرحب بجميع المساهمات من أي نوع - حتى لو كانت مجرد لعب بعض الألعاب القديمة ورؤية مدى حسن تشغيلها.</p>
+        <p xml:lang="ar">رُفِرْ هو مشروع مفتوح المصدر بالكامل يديرونه متطوعون. نحن جميعًا متحمسون للحفاظ على تاريخ الإنترنت، وقد انجذبنا للعمل على هذا المشروع للمساعدة في الحفاظ على العديد من المواقع الإلكترونية والمحتوى الوفير الذي لم يعد متاحًا بعد الآن عندما لا يستطيع المستخدمون تشغيل مشغل الفلاش الرسمي. إذا كنت ترغب في المساعدة في دعم هذا المشروع، فنحن نرحب بجميع المساهمات من أي نوع - حتى لو كانت مجرد لعب بعض الألعاب القديمة ورؤية مدى حسن تشغيلها.</p>
         <p xml:lang="bs">Rufur je potpuno otvoreni projekt koji održavaju volonteri. Svi smo strastveni u očuvanju historije interneta i bili smo privučeni radom na ovom projektu kako bismo pomogli u očuvanju mnogih web stranica i sadržaja koji više neće biti dostupni kada korisnici više ne budu mogli koristiti službeni Flash Player. Ako želite podržati ovaj projekt, dobrodošli su svi doprinosi bilo koje vrste - čak i ako se radi samo o igranju nekih starih igara i isprobavanju kako dobro funkcioniraju.</p>
         <p xml:lang="cs">Rufur je zcela open source projekt spravovaný dobrovolníky. Všichni jsme nadšení z uchovávání historie internetu a přilákalo nás pracovat na tomto projektu, abychom pomohli zachovat mnoho webových stránek a nepřeberné množství obsahu, který již nebude přístupný, až uživatelé nebudou moci spouštět oficiální přehrávač Flash Player. Pokud byste chtěli pomoci podpořit tento projekt, uvítáme všechny příspěvky jakéhokoli druhu – i když jde jen o hraní starých her a sledování, jak dobře fungují.</p>
         <p xml:lang="de">Rufur ist ein vollständiges Open-Source-Projekt, das von Freiwilligen betrieben wird. Wir alle teilen die Leidenschaft für den Erhalt der Geschichte des Internets und haben uns diesem Projekt angeschlossen, um die zahlreichen Websites und Inhalte zu bewahren, die nicht mehr zugänglich sein werden, sobald der offizielle Flash Player nicht mehr genutzt werden kann. Wenn Sie dieses Projekt unterstützen möchten, freuen wir uns über jede Art von Beitrag – selbst wenn es nur darum geht, einige alte Spiele zu spielen und zu testen, wie gut sie laufen.</p>

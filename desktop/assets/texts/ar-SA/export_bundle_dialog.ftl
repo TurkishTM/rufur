@@ -1,4 +1,4 @@
-export-bundle-dialog-title = تصدير حُزْمَة ملفات رفر
+export-bundle-dialog-title = تصدير حُزْمَة ملفات رُفِرْ
 export-bundle-dialog-bundle-name = اسم حُزْمَة الملفات:
 export-bundle-dialog-files-description = اختيار ملفات للإضافة إلى الحُزْمَة:
 export-bundle-dialog-files-select-all = اختيار الكل
