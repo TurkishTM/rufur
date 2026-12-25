@@ -1334,8 +1334,13 @@ impl<'gc> EditText<'gc> {
             // the same table the character bounds come from, so the two cannot
             // disagree. The shaped walk above draws in visual order and would
             // put the caret inside a right-to-left word.
+            // `caret` above is counted from the start of this box, because that is how the
+            // box was chosen. `caret_x` and every other reader of the position tables counts
+            // from the start of the field, so the box's start is added here, once, at the
+            // point where the two kinds of position meet. Passing the relative index through
+            // unchanged finds no character in any box but the first.
             if let Some(caret) = caret
-                && let Some(x) = lbox.caret_x(caret)
+                && let Some(x) = lbox.caret_x(start + caret)
             {
                 caret_x = x;
             }
@@ -1668,8 +1673,10 @@ impl<'gc> EditText<'gc> {
             // `char_index_at_point` reads, so a click gives one answer.
             if let LayoutContent::Text { start, .. } = layout_box.content() {
                 // A box with no characters (an empty line) has nothing to walk,
-                // and the click belongs at its start.
-                return Some(layout_box.index_at_x(local_position.x).unwrap_or(0) + start);
+                // and the click belongs at its start. `index_at_x` answers in code units, the
+                // same unit `start` and every position a caller passes back in are counted in,
+                // so nothing is added to it here.
+                return Some(layout_box.index_at_x(local_position.x).unwrap_or(*start));
             }
         }
 
