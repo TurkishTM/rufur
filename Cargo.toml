@@ -48,7 +48,6 @@ resolver = "2"
 [workspace.package]
 authors = ["Ruffle LLC <ruffle@ruffle.rs>"]
 edition = "2024"
-homepage = "https://github.com/TurkishTM/rufur"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/TurkishTM/rufur"
 rust-version = "1.100"
