@@ -99,7 +99,7 @@ viewport_dimensions = { width = 100, height = 100, scale_factor = 1 }
 # If this test requires a renderer to run.
 # Optional will run the test without the renderer when it's unavailable
 # and will skip comparing visual outputs.
-with_renderer = { optional = false, sample_count = 4 }
+with_renderer = { optional = false, quality = "high" }
 
 # If this test requires an audio backend to run.
 with_audio = false
