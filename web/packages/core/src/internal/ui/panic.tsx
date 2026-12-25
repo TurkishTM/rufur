@@ -1,7 +1,6 @@
 import { text, textAsParagraphs } from "../i18n.js";
 import { createRef } from "tsx-dom";
 import { buildInfo } from "../../build-info.js";
-import { RUFFLE_ORIGIN } from "../constants.js";
 import {
     InvalidOptionsError,
     InvalidSwfError,
@@ -124,24 +123,6 @@ type ErrorArray = Array<string | null> & {
 };
 
 export const CommonActions = {
-    OpenDemo: {
-        type: "open_link",
-        url: RUFFLE_ORIGIN + "/demo",
-        label: text("ruffle-demo"),
-    } as PanicAction,
-
-    DownloadDesktop: {
-        type: "open_link",
-        url: RUFFLE_ORIGIN + "/downloads#desktop-app",
-        label: text("ruffle-desktop"),
-    } as PanicAction,
-
-    UpdateRuffle: {
-        type: "open_link",
-        url: RUFFLE_ORIGIN + "/downloads",
-        label: text("update-ruffle"),
-    } as PanicAction,
-
     CreateReport: {
         type: "create_report",
     } as PanicAction,
@@ -149,10 +130,6 @@ export const CommonActions = {
     ShowDetails: {
         type: "show_details",
     } as PanicAction,
-
-    createReportOrUpdate(): PanicAction {
-        return isBuildOutdated() ? this.UpdateRuffle : this.CreateReport;
-    },
 };
 
 /**
@@ -169,10 +146,7 @@ function createPanicError(error: Error | null): {
             // Loading a swf on the `file:` protocol
             return {
                 body: textAsParagraphs("error-file-protocol"),
-                actions: [
-                    CommonActions.OpenDemo,
-                    CommonActions.DownloadDesktop,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
@@ -207,10 +181,7 @@ function createPanicError(error: Error | null): {
             // Loading the wasm from the `file:` protocol
             return {
                 body: textAsParagraphs("error-file-protocol"),
-                actions: [
-                    CommonActions.OpenDemo,
-                    CommonActions.DownloadDesktop,
-                ],
+                actions: [CommonActions.ShowDetails],
             };
         }
 
@@ -292,7 +263,7 @@ function createPanicError(error: Error | null): {
             return {
                 body,
                 actions: [
-                    CommonActions.createReportOrUpdate(),
+                    CommonActions.CreateReport,
                     CommonActions.ShowDetails,
                 ],
             };
@@ -364,10 +335,7 @@ function createPanicError(error: Error | null): {
             buildDate: buildInfo.buildDate,
             outdated: String(isBuildOutdated()),
         }),
-        actions: [
-            CommonActions.createReportOrUpdate(),
-            CommonActions.ShowDetails,
-        ],
+        actions: [CommonActions.CreateReport, CommonActions.ShowDetails],
     };
 }
 
