@@ -34,6 +34,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
+use unic_langid::LanguageIdentifier;
 use url::Url;
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
@@ -218,6 +219,7 @@ impl ActivePlayer {
         let future_spawner = WinitExecutor {
             event_loop: event_loop.clone(),
             player_id,
+            locale: preferences.language(),
         };
         let movie_url = content.initial_swf_url().clone();
         let readable_name = content.name();
@@ -545,18 +547,40 @@ impl PlayerId {
 /// A `Player`-bound future that is currently running.
 pub struct PlayerRunnable(async_task::Runnable<PlayerId>);
 
+/// Show a movie load failure in a native message box, once per process.
+fn report_error(locale: &LanguageIdentifier, message: &str) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static SHOWN: AtomicBool = AtomicBool::new(false);
+    if SHOWN.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let title = crate::gui::text(locale, "message-dialog-root-movie-load-error-title");
+    let body = crate::gui::text(locale, "message-dialog-root-movie-load-error-description");
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(title.to_string())
+        .set_description(format!("{body}\n\n{message}"))
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+}
+
 /// A bare-bones executor that schedules tasks on the winit event loop.
 struct WinitExecutor {
     event_loop: EventLoopProxy<RuffleEvent>,
     player_id: PlayerId,
+    locale: LanguageIdentifier,
 }
 
 impl<E: std::error::Error + 'static> FutureSpawner<E> for WinitExecutor {
     fn spawn(&self, future: OwnedFuture<(), E>) {
-        // Discard any errors.
-        let future = async {
+        // Errors used to be discarded, so a movie that failed to load left the
+        // window invisible with no explanation. Surface them the same way a
+        // panic is surfaced, through a native message box.
+        let locale = self.locale.clone();
+        let future = async move {
             if let Err(e) = future.await {
                 tracing::error!("Async error: {}", e);
+                report_error(&locale, &e.to_string());
             }
         };
 
