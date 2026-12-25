@@ -109,6 +109,9 @@ impl MenuBar {
             panel
         };
         panel.show(egui_ui, |ui| {
+            // A word gap inside a label is 5-6 px; the gap between two menus has
+            // to be wide enough to read as a different break, not the same one.
+            ui.spacing_mut().item_spacing.x = 18.0;
             egui::MenuBar::new().ui(ui, |ui| {
                 // egui lays the menu bar out left to right. A right to left locale
                 // gets the menus added in reverse so the bar reads from the right,
