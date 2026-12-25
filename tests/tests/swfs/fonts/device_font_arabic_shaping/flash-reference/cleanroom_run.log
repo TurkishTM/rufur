@@ -1,0 +1,110 @@
+== 0. tool check
+openjdk version "11.0.30" 2026-01-20
+== 1. Adobe Flash Player 32 projector (64-bit Linux debug build; the release build writes no trace log)
+-rwxr-xr-x 1 sandbox sandbox 16076280 Nov 25  2020 player/flashplayerdebugger
+== 2. mm.cfg: enable the trace log (projector reads $HOME/mm.cfg)
+TraceOutputFileEnable=1
+ErrorReportingEnable=1
+== 3. asc.jar: the compiler Ruffle's own test runner uses (tools/asc/asc.jar in the repo)
+-rw-r--r-- 1 sandbox sandbox 1359221 Dec 24 21:42 asc.jar
+== 4. playerglobal for Flash 32, unpacked to one .abc per package
+extracted 521 abc files
+== 5. the fixture as it exists on TurkishTM/rufur fix/arabic-shaping-on-master
+  Test.as            2089 bytes
+  test.toml          173 bytes
+  output.txt         476 bytes
+  test.swf           1248 bytes
+  TestArabic.ttf     18152 bytes
+  make_test_font.py  2038 bytes
+== 6. register TestArabic.ttf with fontconfig, the way test.toml's [fonts.a] does for Ruffle
+TestArabic.ttf: "TestArabic" "Regular"
+== 7. compile Test.as with asc (same flags as Ruffle's Asc compiler: -AS3 -md, one -import per abc)
+
+Test.swf, 1242 bytes written
+-rw-r--r-- 1 sandbox sandbox 1242 Dec 24 21:42 Test.swf
+== 8. run it in the real player under Xvfb and capture the trace log
+-- trace follows --
+text 4: 20x10
+  bounds 0: 2+5
+  bounds 1: 7+5
+  bounds 2: 12+5
+  bounds 3: 17+5
+  at 2: 0
+  at 7: 1
+  at 12: 2
+  at 17: 3
+  at 22: -1
+  at 27: -1
+  at 32: -1
+text 7: 35x10
+  bounds 0: 2+5
+  bounds 1: 7+5
+  bounds 2: 12+5
+  bounds 3: 17+5
+  bounds 4: 22+5
+  bounds 5: 27+5
+  bounds 6: 32+5
+  at 2: 0
+  at 7: 1
+  at 12: 2
+  at 17: 3
+  at 22: 4
+  at 27: 5
+  at 32: 6
+text 1: 5x10
+  bounds 0: 2+5
+  at 2: 0
+  at 7: -1
+  at 12: -1
+  at 17: -1
+  at 22: -1
+  at 27: -1
+  at 32: -1
+== 9. compare with the committed output.txt
+--- output.txt	2026-12-24 21:42:46.019094486 +0200
++++ output.flash.txt	2026-12-24 21:43:13.949838230 +0200
+@@ -1,30 +1,30 @@
+-text 4: 15x10
+-  bounds 0: 12+5
++text 4: 20x10
++  bounds 0: 2+5
+   bounds 1: 7+5
+-  bounds 2: null
+-  bounds 3: 2+5
+-  at 2: 3
++  bounds 2: 12+5
++  bounds 3: 17+5
++  at 2: 0
+   at 7: 1
+-  at 12: 0
+-  at 17: -1
++  at 12: 2
++  at 17: 3
+   at 22: -1
+   at 27: -1
+   at 32: -1
+-text 7: 30x10
++text 7: 35x10
+   bounds 0: 2+5
+   bounds 1: 7+5
+   bounds 2: 12+5
+-  bounds 3: 27+5
++  bounds 3: 17+5
+   bounds 4: 22+5
+-  bounds 5: null
+-  bounds 6: 17+5
++  bounds 5: 27+5
++  bounds 6: 32+5
+   at 2: 0
+   at 7: 1
+   at 12: 2
+-  at 17: 6
++  at 17: 3
+   at 22: 4
+-  at 27: 3
+-  at 32: -1
++  at 27: 5
++  at 32: 6
+ text 1: 5x10
+   bounds 0: 2+5
+   at 2: 0
