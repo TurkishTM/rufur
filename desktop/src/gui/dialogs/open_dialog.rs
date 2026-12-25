@@ -3,9 +3,7 @@ use crate::gui::widgets::path_or_url_field::PathOrUrlField;
 use crate::gui::widgets::settings_row::{RowLayout, row_cells, setting_row};
 use crate::gui::{FilePicker, LocalizableText, text};
 use crate::player::LaunchOptions;
-use egui::{
-    Align2, Button, Checkbox, ComboBox, Grid, Layout, Slider, TextEdit, Ui, Widget, Window, emath,
-};
+use egui::{Align2, Button, Checkbox, Grid, Layout, Slider, TextEdit, Ui, Widget, Window, emath};
 use ruffle_core::backend::navigator::SocketMode;
 use ruffle_core::config::Letterbox;
 use ruffle_core::{
@@ -819,9 +817,12 @@ impl<T: Copy + PartialEq> InnerField for EnumDropdownField<T> {
     }
 
     fn ui(&self, ui: &mut Ui, value: &mut Self::Value, _error: bool, locale: &LanguageIdentifier) {
-        ComboBox::from_id_salt(self.id_salt)
-            .selected_text((self.value_to_name)(*value, locale))
-            .show_ui(ui, |ui| {
+        crate::gui::widgets::combo::combo_box_salted(
+            ui,
+            locale,
+            self.id_salt.clone(),
+            (self.value_to_name)(*value, locale),
+            |ui| {
                 for possible_value in &self.possible_values {
                     let response = ui.selectable_value(
                         value,
@@ -833,7 +834,8 @@ impl<T: Copy + PartialEq> InnerField for EnumDropdownField<T> {
                         response.on_hover_text_at_pointer(tooltip);
                     }
                 }
-            });
+            },
+        );
     }
 
     fn value_to_result(&self, value: &Self::Value) -> Result<Self::Result, ()> {
@@ -866,12 +868,16 @@ impl InnerField for BooleanDropdownField {
     }
 
     fn ui(&self, ui: &mut Ui, value: &mut Self::Value, _error: bool, locale: &LanguageIdentifier) {
-        ComboBox::from_id_salt(self.id_salt)
-            .selected_text((self.value_to_name)(*value, locale))
-            .show_ui(ui, |ui| {
+        crate::gui::widgets::combo::combo_box_salted(
+            ui,
+            locale,
+            self.id_salt.clone(),
+            (self.value_to_name)(*value, locale),
+            |ui| {
                 ui.selectable_value(value, false, (self.value_to_name)(false, locale));
                 ui.selectable_value(value, true, (self.value_to_name)(true, locale));
-            });
+            },
+        );
     }
 
     fn value_to_result(&self, value: &Self::Value) -> Result<Self::Result, ()> {
