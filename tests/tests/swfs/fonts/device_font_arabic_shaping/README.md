@@ -27,9 +27,10 @@ rather than recorded from a player, and they encode a design decision:
   characters either side of it need not be neighbours in the text, and then the
   nearest caret is the answer - inside the line, not only past its ends.
 
-The width and bounds frames are a different matter: those are compared against
-the recording of the real projector in `flash-reference/`, which is why the two
-sit side by side here.
+The width and bounds frames are a different matter: `flash-reference/` holds
+the real projector's recording of the same three fields, and it differs from
+this file on every Arabic line (20px against 15px), which is the divergence
+this change is about. The two sit side by side so a reader can see it.
 
 The trace has one line per frame per field, so a change to any of those
 decisions moves a line.

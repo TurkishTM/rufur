@@ -53,10 +53,10 @@ mkdir -p pg && ( cd pg && unzip -oq ../playerglobal32_0.swc )     # -> pg/librar
 python3 extract_all_abc.py pg/library.swf pg/abc                  # -> pg/abc/pkg0000.abc ... 521 files
 ```
 
-`extract_all_abc.py` is in this directory. The SWC carries one `DoABC` tag per package (521 of
-them, 1,039,079 bytes total), and asc's `-import` takes one abc per flag, so all 521 are passed.
-Passing the `.swc` itself does not work: asc then reports `The definition of base class Sprite was
-not found`.
+`reproduce.sh` writes `extract_all_abc.py` into the current directory. The SWC carries one `DoABC`
+tag per package (521 of them, 1,039,079 bytes total), and asc's `-import` takes one abc per flag,
+so all 521 are passed. Passing the `.swc` itself does not work: asc then reports `The definition
+of base class Sprite was not found`.
 
 ## 5. Fetch the fixture
 
