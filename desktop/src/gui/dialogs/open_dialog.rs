@@ -326,11 +326,17 @@ impl OpenDialog {
         let mut should_close = false;
         let mut is_valid = true;
 
+        // The options column was pinned to 200 px; take a share of the window
+        // instead so the path field and its labels get the room they need.
+        let width = (egui_ctx.content_rect().width() * 0.35).clamp(220.0, 420.0);
+
         Window::new(text(locale, "open-dialog"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)
-            .default_width(200.0)
+            .default_width(width)
+            .min_width(width)
+            .max_width(width)
             .show(egui_ctx, |ui| {
                 ui.vertical_centered_justified(|ui| {
                     Grid::new("open-file-options")

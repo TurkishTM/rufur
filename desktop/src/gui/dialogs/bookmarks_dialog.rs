@@ -128,13 +128,23 @@ impl BookmarksDialog {
         let mut keep_open = true;
         let mut should_close = false;
 
+        // Follow the window instead of a fixed box, and let the table stretch
+        // to whatever width the dialog ends up with.
+        let window = egui_ctx.content_rect();
+        let width = (window.width() * 0.6).clamp(420.0, 760.0);
+        let height = (window.height() * 0.6).clamp(280.0, 560.0);
+
         Window::new(title_text(locale, "bookmarks-dialog"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)
             .resizable(false)
-            .default_width(600.0)
-            .default_height(400.0)
+            .default_width(width)
+            .min_width(width)
+            .max_width(width)
+            .default_height(height)
+            .min_height(height)
+            .max_height(height)
             .show(egui_ctx, |ui| {
                 egui::Panel::top("bookmark-dialog-top-panel")
                     .resizable(true)
