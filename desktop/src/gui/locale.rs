@@ -51,7 +51,6 @@ pub fn optional_text(locale: &LanguageIdentifier, id: &str) -> Option<String> {
         .lookup_single_language::<&str>(locale, id, None)
         .inspect_err(|e| tracing::trace!("Error looking up text: {e}"))
         .ok()
-        .map(|s| s)
 }
 
 pub fn available_languages() -> Vec<&'static LanguageIdentifier> {
@@ -65,14 +64,13 @@ pub fn text_with_args(
     id: &'static str,
     args: &HashMap<Cow<'static, str>, FluentValue>,
 ) -> Cow<'static, str> {
-    let text = TEXTS
+    TEXTS
         .try_lookup_with_args(locale, id, args)
         .map(Cow::Owned)
         .unwrap_or_else(|| {
             tracing::error!("Unknown desktop text id '{id}'");
             Cow::Borrowed(id)
-        });
-    text
+        })
 }
 
 /// Reorder BiDi text so that RTL text runs are reversed.
@@ -159,38 +157,6 @@ fn widen_arabic_word_gaps(text: &str) -> String {
     widened
 }
 
-#[cfg(test)]
-mod word_gap_tests {
-    use super::widen_arabic_word_gaps;
-
-    #[test]
-    fn arabic_word_gap_is_widened() {
-        assert_eq!(widen_arabic_word_gaps("أدوات التنقيح"), "أدوات   التنقيح");
-    }
-
-    #[test]
-    fn latin_list_is_untouched() {
-        let list = "default, external_video, fontconfig, freetype, lzma";
-        assert_eq!(widen_arabic_word_gaps(list), list);
-    }
-
-    #[test]
-    fn mixed_and_paths_are_untouched() {
-        for text in [
-            "الإعدادات C:\\Users\\Ali",
-            "/home/ali/My Documents/رُفر.swf",
-            "الإصدار 0.8.0",
-        ] {
-            assert_eq!(widen_arabic_word_gaps(text), text);
-        }
-    }
-
-    #[test]
-    fn existing_double_space_stays_double() {
-        assert_eq!(widen_arabic_word_gaps("أدوات  التنقيح"), "أدوات  التنقيح");
-    }
-}
-
 /// Mirror the given character.
 ///
 /// It's used as a very simple alternative to glyph mirroring, which we do not
@@ -222,5 +188,36 @@ impl LocalizableText {
             LocalizableText::NonLocalizedText(Cow::Owned(text)) => Cow::Borrowed(text),
             LocalizableText::LocalizedText(id) => text(locale, id),
         }
+    }
+}
+#[cfg(test)]
+mod word_gap_tests {
+    use super::widen_arabic_word_gaps;
+
+    #[test]
+    fn arabic_word_gap_is_widened() {
+        assert_eq!(widen_arabic_word_gaps("أدوات التنقيح"), "أدوات   التنقيح");
+    }
+
+    #[test]
+    fn latin_list_is_untouched() {
+        let list = "default, external_video, fontconfig, freetype, lzma";
+        assert_eq!(widen_arabic_word_gaps(list), list);
+    }
+
+    #[test]
+    fn mixed_and_paths_are_untouched() {
+        for text in [
+            "الإعدادات C:\\Users\\Ali",
+            "/home/ali/My Documents/رُفر.swf",
+            "الإصدار 0.8.0",
+        ] {
+            assert_eq!(widen_arabic_word_gaps(text), text);
+        }
+    }
+
+    #[test]
+    fn existing_double_space_stays_double() {
+        assert_eq!(widen_arabic_word_gaps("أدوات  التنقيح"), "أدوات  التنقيح");
     }
 }
