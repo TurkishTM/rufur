@@ -172,9 +172,28 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
         // A run carries the whitespace on its own side, so emitting the runs in
         // visual order drags that whitespace to the wrong end and welds the
         // words together ("التنقيحأدوات"). Trim each run and put one space
-        // between runs instead.
-        let parts: Vec<&str> = runs.iter().map(|run| text[run.clone()].trim()).collect();
-        reordered_text.push_str(&parts.join(" "));
+        // between runs instead, except where that space would land inside a
+        // bracket: "(مثل GPU)" must not become "( مثل GPU )".
+        for run in &runs {
+            let part = text[run.clone()].trim();
+            if part.is_empty() {
+                continue;
+            }
+            // Never put a space between a bracket and the Latin run it holds:
+            // in visual order the closing bracket comes before its contents,
+            // so "(مثل GPU)" would otherwise come out as "( مثل GPU )".
+            let bracket_before_latin = reordered_text.ends_with(')')
+                && part.starts_with(|c: char| c.is_ascii_alphanumeric());
+            let latin_before_bracket = reordered_text
+                .ends_with(|c: char| c.is_ascii_alphanumeric())
+                && part.starts_with('(');
+            let needs_space =
+                !reordered_text.is_empty() && !bracket_before_latin && !latin_before_bracket;
+            if needs_space {
+                reordered_text.push(' ');
+            }
+            reordered_text.push_str(part);
+        }
     }
 
     if level.is_rtl() {
@@ -218,8 +237,11 @@ fn widen_arabic_word_gaps(text: &str) -> String {
             && is_arabic_letter(next)
         {
             // Two more spaces on top of the one already emitted: the measured
-            // gap comes out at 10-11 px, wide enough to read as a word break
-            // next to 1-2 px letter gaps, and well under the 22 px item gap.
+            // gap comes out at 9-10 px, wide enough to read as a word break
+            // next to the 1-2 px letter gaps inside a word. The menu bar uses
+            // the same order of gap between two menus, so the bar reads as one
+            // even strip: Ali asked for the same space after every word and
+            // between every item.
             widened.push_str("  ");
         }
     }

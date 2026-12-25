@@ -109,8 +109,11 @@ impl MenuBar {
             panel
         };
         panel.show(egui_ui, |ui| {
-            // A word gap inside a label is 5-6 px; the gap between two menus has
-            // to be wide enough to read as a different break, not the same one.
+            // Ali asked for one uniform gap after every word and between every
+            // item, so this is not a hierarchy any more. 6 px of item spacing
+            // plus the buttons' own padding puts the ink gap between two menus
+            // at 10-11 px, which is the same as the 9-10 px Arabic word gap the
+            // labels get, and still fits the six menus at 800 px wide.
             ui.spacing_mut().item_spacing.x = 6.0;
             egui::MenuBar::new().ui(ui, |ui| {
                 // egui lays the menu bar out left to right. A right to left locale
