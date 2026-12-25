@@ -6,7 +6,7 @@ use crate::gui::{ThemePreference, available_languages, optional_text, text};
 use crate::log::FilenamePattern;
 use crate::preferences::{GlobalPreferences, storage::StorageBackend};
 use cpal::traits::{DeviceTrait, HostTrait};
-use egui::{Align2, Button, Checkbox, ComboBox, DragValue, Ui, Widget, Window};
+use egui::{Align2, Button, Checkbox, DragValue, Ui, Widget, Window};
 use ruffle_render_wgpu::backend::create_wgpu_instance;
 use ruffle_render_wgpu::clap::{GraphicsBackend, PowerPreference};
 use std::borrow::Cow;
@@ -237,9 +237,12 @@ impl PreferencesDialog {
                         .on_hover_text(locked_text);
                 } else {
                     let previous = self.graphics_backend;
-                    ComboBox::from_id_salt("graphics-backend")
-                        .selected_text(graphics_backend_name(locale, self.graphics_backend))
-                        .show_ui(ui, |ui| {
+                    crate::gui::widgets::combo::combo_box(
+                        ui,
+                        locale,
+                        "graphics-backend",
+                        graphics_backend_name(locale, self.graphics_backend),
+                        |ui| {
                             ui.selectable_value(
                                 &mut self.graphics_backend,
                                 GraphicsBackend::Default,
@@ -273,7 +276,8 @@ impl PreferencesDialog {
                                     "OpenGL",
                                 );
                             }
-                        });
+                        },
+                    );
                     if self.graphics_backend != previous {
                         self.graphics_backend_changed = true;
                     }
@@ -292,9 +296,12 @@ impl PreferencesDialog {
                         .on_hover_text(locked_text);
                 } else {
                     let previous = self.power_preference;
-                    ComboBox::from_id_salt("graphics-power")
-                        .selected_text(graphics_power_name(locale, self.power_preference))
-                        .show_ui(ui, |ui| {
+                    crate::gui::widgets::combo::combo_box(
+                        ui,
+                        locale,
+                        "graphics-power",
+                        graphics_power_name(locale, self.power_preference),
+                        |ui| {
                             ui.selectable_value(
                                 &mut self.power_preference,
                                 PowerPreference::Low,
@@ -305,7 +312,8 @@ impl PreferencesDialog {
                                 PowerPreference::High,
                                 text(locale, "graphics-power-high"),
                             );
-                        });
+                        },
+                    );
                     if self.power_preference != previous {
                         self.power_preference_changed = true;
                     }
@@ -328,9 +336,12 @@ impl PreferencesDialog {
             },
             |ui| {
                 let previous = self.language.clone();
-                ComboBox::from_id_salt("language")
-                    .selected_text(language_name(&self.language))
-                    .show_ui(ui, |ui| {
+                crate::gui::widgets::combo::combo_box(
+                    ui,
+                    locale,
+                    "language",
+                    language_name(&self.language),
+                    |ui| {
                         for language in available_languages() {
                             ui.selectable_value(
                                 &mut self.language,
@@ -338,7 +349,8 @@ impl PreferencesDialog {
                                 language_name(language),
                             );
                         }
-                    });
+                    },
+                );
                 if self.language != previous {
                     self.language_changed = true;
                 }
@@ -360,9 +372,12 @@ impl PreferencesDialog {
             },
             |ui| {
                 let previous = self.theme_preference;
-                ComboBox::from_id_salt("theme")
-                    .selected_text(theme_preference_name(locale, self.theme_preference))
-                    .show_ui(ui, |ui| {
+                crate::gui::widgets::combo::combo_box(
+                    ui,
+                    locale,
+                    "theme",
+                    theme_preference_name(locale, self.theme_preference),
+                    |ui| {
                         ui.selectable_value(
                             &mut self.theme_preference,
                             ThemePreference::System,
@@ -378,7 +393,8 @@ impl PreferencesDialog {
                             ThemePreference::Dark,
                             theme_preference_name(locale, ThemePreference::Dark),
                         );
-                    });
+                    },
+                );
                 if self.theme_preference != previous {
                     self.theme_preference_changed = true;
                 }
@@ -406,9 +422,12 @@ impl PreferencesDialog {
                         .on_hover_text(locked_text);
                 } else {
                     let previous = self.gamemode_preference;
-                    ComboBox::from_id_salt("gamemode")
-                        .selected_text(gamemode_preference_name(locale, self.gamemode_preference))
-                        .show_ui(ui, |ui| {
+                    crate::gui::widgets::combo::combo_box(
+                        ui,
+                        locale,
+                        "gamemode",
+                        gamemode_preference_name(locale, self.gamemode_preference),
+                        |ui| {
                             let values = [
                                 GameModePreference::Default,
                                 GameModePreference::On,
@@ -425,7 +444,8 @@ impl PreferencesDialog {
                                     response.on_hover_text_at_pointer(tooltip);
                                 }
                             }
-                        });
+                        },
+                    );
                     if self.gamemode_preference != previous {
                         self.gamemode_preference_changed = true;
                     }
@@ -453,9 +473,12 @@ impl PreferencesDialog {
                         .on_hover_text(locked_text);
                 } else {
                     let previous: OpenUrlMode = self.open_url_mode;
-                    ComboBox::from_id_salt("open-url-mode")
-                        .selected_text(open_url_mode_preference_name(locale, self.open_url_mode))
-                        .show_ui(ui, |ui| {
+                    crate::gui::widgets::combo::combo_box(
+                        ui,
+                        locale,
+                        "open-url-mode",
+                        open_url_mode_preference_name(locale, self.open_url_mode),
+                        |ui| {
                             ui.selectable_value(
                                 &mut self.open_url_mode,
                                 OpenUrlMode::Confirm,
@@ -471,7 +494,8 @@ impl PreferencesDialog {
                                 OpenUrlMode::Deny,
                                 open_url_mode_preference_name(locale, OpenUrlMode::Deny),
                             );
-                        });
+                        },
+                    );
                     if self.open_url_mode != previous {
                         self.open_url_mode_changed = true;
                     }
@@ -499,9 +523,12 @@ impl PreferencesDialog {
             },
             |ui| {
                 let previous = self.ime_enabled;
-                ComboBox::from_id_salt("ime-enabled")
-                    .selected_text(ime_enabled_name(locale, self.ime_enabled))
-                    .show_ui(ui, |ui| {
+                crate::gui::widgets::combo::combo_box(
+                    ui,
+                    locale,
+                    "ime-enabled",
+                    ime_enabled_name(locale, self.ime_enabled),
+                    |ui| {
                         let values = [None, Some(true), Some(false)];
                         for value in values {
                             ui.selectable_value(
@@ -510,7 +537,8 @@ impl PreferencesDialog {
                                 ime_enabled_name(locale, value),
                             );
                         }
-                    });
+                    },
+                );
                 if self.ime_enabled != previous {
                     self.ime_enabled_changed = true;
                 }
@@ -533,9 +561,12 @@ impl PreferencesDialog {
             },
             |ui| {
                 let previous = self.device_font_renderer;
-                ComboBox::from_id_salt("device-font-renderer")
-                    .selected_text(device_font_renderer_name(locale, self.device_font_renderer))
-                    .show_ui(ui, |ui| {
+                crate::gui::widgets::combo::combo_box(
+                    ui,
+                    locale,
+                    "device-font-renderer",
+                    device_font_renderer_name(locale, self.device_font_renderer),
+                    |ui| {
                         let values = [
                             None,
                             Some(DeviceFontRenderer::Embedded),
@@ -548,7 +579,8 @@ impl PreferencesDialog {
                                 device_font_renderer_name(locale, value),
                             );
                         }
-                    });
+                    },
+                );
                 if self.device_font_renderer != previous {
                     self.device_font_renderer_changed = true;
                 }
@@ -571,9 +603,15 @@ impl PreferencesDialog {
             |ui| {
                 let previous = self.output_device.clone();
                 let default = text(locale, "audio-output-device-default");
-                ComboBox::from_id_salt("audio-output-device")
-                    .selected_text(self.output_device.as_deref().unwrap_or(default.as_ref()))
-                    .show_ui(ui, |ui| {
+                crate::gui::widgets::combo::combo_box(
+                    ui,
+                    locale,
+                    "audio-output-device",
+                    self.output_device
+                        .as_deref()
+                        .unwrap_or(default.as_ref())
+                        .to_owned(),
+                    |ui| {
                         ui.selectable_value(&mut self.output_device, None, default);
                         for device in &self.available_output_devices {
                             ui.selectable_value(
@@ -582,7 +620,8 @@ impl PreferencesDialog {
                                 device,
                             );
                         }
-                    });
+                    },
+                );
                 if self.output_device != previous {
                     self.output_device_changed = true;
                 }
@@ -657,9 +696,12 @@ impl PreferencesDialog {
             },
             |ui| {
                 let previous = self.log_filename_pattern;
-                ComboBox::from_id_salt("log-filename-pattern")
-                    .selected_text(filename_pattern_name(locale, self.log_filename_pattern))
-                    .show_ui(ui, |ui| {
+                crate::gui::widgets::combo::combo_box(
+                    ui,
+                    locale,
+                    "log-filename-pattern",
+                    filename_pattern_name(locale, self.log_filename_pattern),
+                    |ui| {
                         ui.selectable_value(
                             &mut self.log_filename_pattern,
                             FilenamePattern::SingleFile,
@@ -670,7 +712,8 @@ impl PreferencesDialog {
                             FilenamePattern::WithTimestamp,
                             filename_pattern_name(locale, FilenamePattern::WithTimestamp),
                         );
-                    });
+                    },
+                );
                 if self.log_filename_pattern != previous {
                     self.log_filename_pattern_changed = true;
                 }
@@ -697,9 +740,12 @@ impl PreferencesDialog {
                         .on_hover_text(locked_text);
                 } else {
                     let previous = self.storage_backend;
-                    ComboBox::from_id_salt("storage-backend")
-                        .selected_text(storage_backend_name(locale, self.storage_backend))
-                        .show_ui(ui, |ui| {
+                    crate::gui::widgets::combo::combo_box(
+                        ui,
+                        locale,
+                        "storage-backend",
+                        storage_backend_name(locale, self.storage_backend),
+                        |ui| {
                             ui.selectable_value(
                                 &mut self.storage_backend,
                                 StorageBackend::Disk,
@@ -710,7 +756,8 @@ impl PreferencesDialog {
                                 StorageBackend::Memory,
                                 storage_backend_name(locale, StorageBackend::Memory),
                             );
-                        });
+                        },
+                    );
 
                     if self.storage_backend != previous {
                         self.storage_backend_changed = true;

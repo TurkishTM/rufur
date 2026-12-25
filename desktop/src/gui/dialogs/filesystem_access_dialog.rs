@@ -1,6 +1,6 @@
 use crate::gui::locale::title_text;
 use crate::{backends::PathAllowList, gui::text};
-use egui::{Align2, ComboBox, Ui, Window};
+use egui::{Align2, Ui, Window};
 use std::path::PathBuf;
 use tokio::sync::oneshot::Sender;
 use unic_langid::LanguageIdentifier;
@@ -181,9 +181,12 @@ impl FilesystemAccessDialog {
                 locale,
                 "filesystem-access-dialog-allow-remember-message",
             ));
-            ComboBox::from_id_salt("allow-remember-path-combobox")
-                .selected_text(self.selected_path.to_string_lossy())
-                .show_ui(ui, |ui| {
+            crate::gui::widgets::combo::combo_box(
+                ui,
+                locale,
+                "allow-remember-path-combobox",
+                self.selected_path.to_string_lossy().into_owned(),
+                |ui| {
                     for path in self.selectable_paths.as_slice() {
                         ui.selectable_value(
                             &mut self.selected_path,
@@ -191,7 +194,8 @@ impl FilesystemAccessDialog {
                             path.to_string_lossy(),
                         );
                     }
-                });
+                },
+            );
         });
     }
 }
