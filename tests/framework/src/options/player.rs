@@ -70,11 +70,11 @@ impl PlayerOptions {
 
             #[cfg(all(
                 not(feature = "ruffle_video_external"),
-                feature = "ruffle_video_software"
+                feature = "rufur_video_software"
             ))]
             {
                 player_builder = player_builder
-                    .with_video(ruffle_video_software::backend::SoftwareVideoBackend::new());
+                    .with_video(rufur_video_software::backend::SoftwareVideoBackend::new());
             }
         }
 

@@ -1,4 +1,4 @@
-about-ruffle = O Ruffle
+about-ruffle = O Rufur
 about-ruffle-version = Verze
 about-ruffle-channel = Kanál
 about-ruffle-build-time = Build - čas

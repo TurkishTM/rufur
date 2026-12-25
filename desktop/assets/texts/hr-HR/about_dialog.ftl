@@ -1,4 +1,4 @@
-about-ruffle = O Ruffleu
+about-ruffle = O Rufuru
 about-ruffle-version = Verzija
 about-ruffle-channel = Kanal
 about-ruffle-build-time = Vrijeme izgradnje

@@ -1,4 +1,4 @@
-preferences-dialog = Podešavanja Ruffle-a
+preferences-dialog = Podešavanja Rufur-a
 preference-locked-by-cli = Samo za čitanje (podešava se pomoću komandne linije)
 graphics-backend = Grafički bekend sistem
 graphics-backend-default = Podrazumevano
@@ -12,7 +12,7 @@ enable-openh264 = Omogući OpenH264
 show-license = Prikaži licencu
 openh264-license = Licenca OpenH264
 log-filename-pattern = Ime datoteke dnevnika
-log-filename-pattern-single-file = Jedna datoteka (ruffle.log)
+log-filename-pattern-single-file = Jedna datoteka (rufur.log)
 log-filename-pattern-with-timestamp = Označeno vremenskom oznakom
 storage-backend = Lokacija za čuvanje datoteke
 storage-backend-disk = Disk
@@ -22,8 +22,8 @@ theme-system = Sistemska podrazumevana vrednost
 theme-light = Svetla
 theme-dark = Tamna
 gamemode-tooltip =
-    GameMode privremeno primenjuje skup optimizacija na vaš računar i/ili Ruffle.
-    Ruffle zahteva GameMode samo prilikom reprodukcije filma.
+    GameMode privremeno primenjuje skup optimizacija na vaš računar i/ili Rufur.
+    Rufur zahteva GameMode samo prilikom reprodukcije filma.
 gamemode-default = Podrazumevano
 gamemode-default-tooltip = GameMode će biti omogućen samo kada je podešavanje napajanja podešeno na visoko.
 # See for context https://wiki.archlinux.org/title/Input_method

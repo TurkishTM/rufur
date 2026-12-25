@@ -1,4 +1,4 @@
-about-ruffle = Over Ruffle
+about-ruffle = Over Rufur
 about-ruffle-version = Versie
 about-ruffle-channel = Kanaal
 about-ruffle-build-time = Tijd van bouwen

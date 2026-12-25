@@ -1,4 +1,4 @@
-preferences-dialog = Tuỳ biến Ruffle
+preferences-dialog = Tuỳ biến Rufur
 preference-locked-by-cli = Chỉ được đọc (thiết lập bởi CLI)
 graphics-backend = Trình xử lý đồ hoạ
 graphics-backend-default = Mặc định
@@ -12,7 +12,7 @@ enable-openh264 = Cho phép OpenH264
 show-license = Hiển thị giấy phép
 openh264-license = Giấy phép OpenH264
 log-filename-pattern = Tên tệp log
-log-filename-pattern-single-file = Tệp duy nhất (ruffle.log)
+log-filename-pattern-single-file = Tệp duy nhất (rufur.log)
 log-filename-pattern-with-timestamp = Bao gồm dấu thời gian
 storage-backend = Nơi lưu tệp
 storage-backend-disk = Ổ cứng
@@ -26,8 +26,8 @@ theme-dark = Tối
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = Chế độ GameMode
 gamemode-tooltip =
-    Chế độ GameMode thiết lập các tuỳ chỉnh tạm thời để tối ưu cho máy tính của bạn và/hoặc Ruffle.
-    Ruffle chỉ yêu cầu GameMode khi đang hoạt động.
+    Chế độ GameMode thiết lập các tuỳ chỉnh tạm thời để tối ưu cho máy tính của bạn và/hoặc Rufur.
+    Rufur chỉ yêu cầu GameMode khi đang hoạt động.
 gamemode-default = Mặc định
 gamemode-default-tooltip = Chế độ GameMode sẽ chỉ được bật khi thiết lập nguồn điện được chỉnh ở mức cao.
 # See for context https://wiki.archlinux.org/title/Input_method

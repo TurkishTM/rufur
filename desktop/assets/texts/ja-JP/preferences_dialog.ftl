@@ -1,4 +1,4 @@
-preferences-dialog = Ruffleの設定
+preferences-dialog = Rufurの設定
 preference-locked-by-cli = 読み取り専用 (CLIによる設定)
 graphics-backend = グラフィック バックエンド
 graphics-backend-default = 既定
@@ -12,7 +12,7 @@ enable-openh264 = OpenH264を有効化
 show-license = ライセンスを表示
 openh264-license = OpenH264 ライセンス
 log-filename-pattern = ログファイル名
-log-filename-pattern-single-file = 単一ファイル（ruffle.log）
+log-filename-pattern-single-file = 単一ファイル（rufur.log）
 log-filename-pattern-with-timestamp = タイムスタンプ付き
 storage-backend = セーブファイルの場所
 storage-backend-disk = ディスク
@@ -26,8 +26,8 @@ theme-dark = ダーク
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = ゲームモード
 gamemode-tooltip =
-    ゲームモードは、PCやRuffleに対し一時的な最適化を行う機能です。
-    Ruffleはムービー再生中のみゲームモードを使用します。
+    ゲームモードは、PCやRufurに対し一時的な最適化を行う機能です。
+    Rufurはムービー再生中のみゲームモードを使用します。
 gamemode-default = 既定
 gamemode-default-tooltip = ゲームモードは、電力設定が高に設定されている場合にのみ有効化されます。
 # See for context https://wiki.archlinux.org/title/Input_method

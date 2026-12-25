@@ -187,8 +187,8 @@ def bump(release_type):
 
 
 def metainfo():
-    metainfo_path1 = f'{REPO_DIR}/desktop/packages/linux/rs.ruffle.Ruffle.metainfo.xml'
-    metainfo_path2 = f'{REPO_DIR}/desktop/packages/linux/rs.ruffle.Ruffle.metainfo.xml.in'
+    metainfo_path1 = f'{REPO_DIR}/desktop/packages/linux/rs.rufur.Rufur.metainfo.xml'
+    metainfo_path2 = f'{REPO_DIR}/desktop/packages/linux/rs.rufur.Rufur.metainfo.xml.in'
     version = cargo_get_version()
     tag_name = get_tag_name(version)
     add_release_to_metainfo(metainfo_path1, tag_name, version)

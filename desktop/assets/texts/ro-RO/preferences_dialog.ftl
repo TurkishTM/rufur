@@ -1,4 +1,4 @@
-preferences-dialog = Preferințe Ruffle
+preferences-dialog = Preferințe Rufur
 preference-locked-by-cli = Numai citire (setat de CLI)
 graphics-backend = Grafică backend
 graphics-backend-default = Prestabilit
@@ -12,7 +12,7 @@ enable-openh264 = Activează OpenH264
 show-license = Afişează Licenţa
 openh264-license = Licență OpenH264
 log-filename-pattern = Nume Fișier Jurnal
-log-filename-pattern-single-file = Fișier Unic (ruffle.log)
+log-filename-pattern-single-file = Fișier Unic (rufur.log)
 log-filename-pattern-with-timestamp = Cu marcaj temporal
 storage-backend = Locația fișierelor de salvare
 storage-backend-disk = Disc
@@ -26,8 +26,8 @@ theme-dark = Întuneric
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = GameMode
 gamemode-tooltip =
-    GameMode aplică temporar un set de optimizări computerului și/sau aplicației Ruffle.
-    Ruffle solicită GameMode atunci când se redă un film.
+    GameMode aplică temporar un set de optimizări computerului și/sau aplicației Rufur.
+    Rufur solicită GameMode atunci când se redă un film.
 gamemode-default = Prestabilit
 gamemode-default-tooltip = GameMode va fi activat numai când preferința de alimentare este setată la maxim.
 # See for context https://wiki.archlinux.org/title/Input_method

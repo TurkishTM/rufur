@@ -1,4 +1,4 @@
-export-bundle-dialog-title = Ruffle пакетын экспортлау
+export-bundle-dialog-title = Rufur пакетын экспортлау
 export-bundle-dialog-bundle-name = Пакет исеме:
 export-bundle-dialog-files-description = Пакетка кертәсе файлларны сайлагыз:
 export-bundle-dialog-files-select-all = Барысын сайлау
@@ -8,5 +8,5 @@ export-bundle-dialog-exporting-failed = Экспортлау уңышсыз бу
 export-bundle-dialog-error-user-canceled = Кулланучы тарафыннан гамәлдән чыгарылды.
 export-bundle-dialog-error-failed-to-show-picker = Файл сайлау тәрәзәсен ачып булмады.
 export-bundle-dialog-error-io-error = Пакетны язу хатасы.
-export-bundle-dialog-info-title = Ruffle пакет нәрсә ул?
-export-bundle-dialog-info-description = Ruffle пакет ул SWF файлын эшләтеп җибәрү өчен кирәк булган барлык әйберләрне үз эченә алган универсаль пакет: барлык кирәкле ресурслар һәм көйләүләр. Пакет ярдәмендә SWF шунда ук эшли — югалган файллар юк, кул белән көйләү кирәкми, бары тик ач та эшләт.
+export-bundle-dialog-info-title = Rufur пакет нәрсә ул?
+export-bundle-dialog-info-description = Rufur пакет ул SWF файлын эшләтеп җибәрү өчен кирәк булган барлык әйберләрне үз эченә алган универсаль пакет: барлык кирәкле ресурслар һәм көйләүләр. Пакет ярдәмендә SWF шунда ук эшли — югалган файллар юк, кул белән көйләү кирәкми, бары тик ач та эшләт.

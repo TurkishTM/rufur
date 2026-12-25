@@ -1,4 +1,4 @@
-about-ruffle = Informazioni su Ruffle
+about-ruffle = Informazioni su Rufur
 about-ruffle-version = Versione
 about-ruffle-channel = Canale
 about-ruffle-build-time = Tempo di costruzione

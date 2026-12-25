@@ -33,8 +33,8 @@ jobs:
       - name: Create locale directories
         working-directory: desktop/packages/linux
         run: |
-          mkdir -p locale/rs.ruffle.Ruffle.desktop
-          mkdir -p locale/rs.ruffle.Ruffle.metainfo.xml
+          mkdir -p locale/rs.rufur.Rufur.desktop
+          mkdir -p locale/rs.rufur.Rufur.metainfo.xml
 
       - name: Crowdin download
         uses: crowdin/github-action@v3
