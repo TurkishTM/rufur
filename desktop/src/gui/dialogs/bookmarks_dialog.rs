@@ -1,3 +1,4 @@
+use crate::gui::locale::title_text;
 use crate::gui::widgets::path_or_url_field::PathOrUrlField;
 use crate::gui::{FilePicker, LocalizableText, text};
 use crate::preferences::GlobalPreferences;
@@ -45,7 +46,7 @@ impl BookmarkAddDialog {
         let mut keep_open = true;
         let mut should_close = false;
 
-        Window::new(text(locale, "bookmark-dialog-add"))
+        Window::new(title_text(locale, "bookmark-dialog-add"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)
@@ -127,7 +128,7 @@ impl BookmarksDialog {
         let mut keep_open = true;
         let mut should_close = false;
 
-        Window::new(text(locale, "bookmarks-dialog"))
+        Window::new(title_text(locale, "bookmarks-dialog"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)

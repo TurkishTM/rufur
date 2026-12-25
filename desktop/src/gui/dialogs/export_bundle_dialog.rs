@@ -1,3 +1,4 @@
+use crate::gui::locale::title_text;
 use crate::gui::{FilePicker, text};
 use egui::{Align2, Ui, Window};
 use rfd::FileHandle;
@@ -157,7 +158,7 @@ impl ExportBundleDialog {
         let mut keep_open = true;
         let mut should_close = false;
 
-        Window::new(text(locale, "export-bundle-dialog-title"))
+        Window::new(title_text(locale, "export-bundle-dialog-title"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)

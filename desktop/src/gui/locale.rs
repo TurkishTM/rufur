@@ -11,6 +11,30 @@ static_loader! {
     };
 }
 
+/// Text for a window title.
+///
+/// egui's window title bar lays its atoms out left to right, unlike a label,
+/// so the run order `text()` produces is not enough there: the words have to
+/// be emitted in the order the title bar will draw them, which for a
+/// right-to-left locale is the reverse of the logical order.
+pub fn title_text(locale: &LanguageIdentifier, id: &str) -> String {
+    let localized = text(locale, id).into_owned();
+    if !is_rtl(locale) {
+        return localized;
+    }
+    let mut words: Vec<&str> = localized.split_whitespace().collect();
+    words.reverse();
+    words.join(" ")
+}
+
+/// Whether the given locale is written right to left.
+///
+/// This is the single place the app decides that, so the layout mirrors below
+/// can all be gated on one answer instead of testing language codes by hand.
+pub fn is_rtl(locale: &LanguageIdentifier) -> bool {
+    locale.character_direction() == unic_langid::CharacterDirection::RTL
+}
+
 pub fn text<'a>(locale: &LanguageIdentifier, id: &'a str) -> Cow<'a, str> {
     let text = TEXTS
         .try_lookup(locale, id)
@@ -27,7 +51,7 @@ pub fn optional_text(locale: &LanguageIdentifier, id: &str) -> Option<String> {
         .lookup_single_language::<&str>(locale, id, None)
         .inspect_err(|e| tracing::trace!("Error looking up text: {e}"))
         .ok()
-        .map(|s| reorder_bidi(locale, s.into()).into_owned())
+        .map(|s| s)
 }
 
 pub fn available_languages() -> Vec<&'static LanguageIdentifier> {
@@ -48,7 +72,7 @@ pub fn text_with_args(
             tracing::error!("Unknown desktop text id '{id}'");
             Cow::Borrowed(id)
         });
-    reorder_bidi(locale, text)
+    text
 }
 
 /// Reorder BiDi text so that RTL text runs are reversed.
@@ -73,13 +97,17 @@ fn reorder_bidi(locale: &LanguageIdentifier, text: Cow<'static, str>) -> Cow<'st
     let mut reordered_text = String::with_capacity(text.len());
     for para in &bidi_info.paragraphs {
         let (levels, runs) = bidi_info.visual_runs(para, para.range.clone());
-        for run in runs {
-            // Runs are emitted in visual order, but each run keeps its logical
-            // character order: the shaper (harfrust, via epaint) applies the
-            // Arabic joining rules and returns glyphs in visual order itself.
-            // Reversing the characters here would shape the reversed string.
-            reordered_text.push_str(&text[run]);
-        }
+        // Runs are emitted in visual order, but each run keeps its logical
+        // character order: the shaper (harfrust, via epaint) applies the Arabic
+        // joining rules and returns glyphs in visual order itself. Reversing
+        // the characters here would shape the reversed string.
+        //
+        // A run carries the whitespace on its own side, so emitting the runs in
+        // visual order drags that whitespace to the wrong end and welds the
+        // words together ("التنقيحأدوات"). Trim each run and put one space
+        // between runs instead.
+        let parts: Vec<&str> = runs.iter().map(|run| text[run.clone()].trim()).collect();
+        reordered_text.push_str(&parts.join(" "));
     }
 
     reordered_text.into()

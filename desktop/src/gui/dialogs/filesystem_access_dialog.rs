@@ -1,3 +1,4 @@
+use crate::gui::locale::title_text;
 use crate::{backends::PathAllowList, gui::text};
 use egui::{Align2, ComboBox, Ui, Window};
 use std::path::PathBuf;
@@ -119,7 +120,7 @@ impl FilesystemAccessDialog {
         let mut keep_open = true;
         let mut should_close = false;
 
-        Window::new(text(locale, "filesystem-access-dialog-title"))
+        Window::new(title_text(locale, "filesystem-access-dialog-title"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)

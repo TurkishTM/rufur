@@ -1,3 +1,4 @@
+use crate::gui::locale::title_text;
 use crate::{gui::text, util::open_url};
 use egui::{Align2, Ui, Window};
 use unic_langid::LanguageIdentifier;
@@ -16,7 +17,7 @@ impl OpenUrlDialog {
         let mut keep_open = true;
         let mut should_close = false;
 
-        Window::new(text(locale, "open-url-dialog-title"))
+        Window::new(title_text(locale, "open-url-dialog-title"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)

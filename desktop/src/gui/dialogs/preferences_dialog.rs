@@ -1,5 +1,6 @@
 use crate::backends::DeviceFontRenderer;
 use crate::cli::{GameModePreference, OpenUrlMode};
+use crate::gui::locale::title_text;
 use crate::gui::{ThemePreference, available_languages, optional_text, text};
 use crate::log::FilenamePattern;
 use crate::preferences::{GlobalPreferences, storage::StorageBackend};
@@ -133,7 +134,7 @@ impl PreferencesDialog {
         let mut should_close = false;
         let locked_text = text(locale, "preference-locked-by-cli");
 
-        Window::new(text(locale, "preferences-dialog"))
+        Window::new(title_text(locale, "preferences-dialog"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)
@@ -504,7 +505,7 @@ impl PreferencesDialog {
                 self.openh264_license_visible = true;
             };
             let available_size = egui_ctx.content_rect().size();
-            egui::Window::new(text(locale, "openh264-license"))
+            egui::Window::new(title_text(locale, "openh264-license"))
                 .collapsible(false)
                 .resizable(false)
                 .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)

@@ -1,3 +1,4 @@
+use crate::gui::locale::title_text;
 use crate::gui::{text, text_with_args};
 use egui::{Align2, Ui, Window};
 use fluent_templates::fluent_bundle::FluentValue;
@@ -56,7 +57,7 @@ impl NetworkAccessDialog {
         let mut keep_open = true;
         let mut should_close = false;
 
-        Window::new(text(locale, "network-access-dialog-title"))
+        Window::new(title_text(locale, "network-access-dialog-title"))
             .open(&mut keep_open)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)
