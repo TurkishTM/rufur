@@ -63,6 +63,37 @@ impl PathOrUrlFieldValue {
     }
 }
 
+/// Show the end of a long path, with a leading ellipsis.
+///
+/// A single-line text field draws from the start of the string and clips the
+/// rest, so a long path looked like a short one: "/home/sandbox/rufur/tests/".
+/// The file name is the part a person needs to see.
+fn ellipsized_tail(ui: &Ui, text: &str, max_width: f32) -> String {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let color = ui.visuals().text_color();
+    let width_of = |s: &str| {
+        ui.painter()
+            .layout_no_wrap(s.to_owned(), font.clone(), color)
+            .size()
+            .x
+    };
+    if width_of(text) <= max_width {
+        return text.to_owned();
+    }
+
+    let mut best = "…".to_owned();
+    let mut tail = String::new();
+    for character in text.chars().rev() {
+        tail.insert(0, character);
+        let candidate = format!("…{tail}");
+        if width_of(&candidate) > max_width {
+            break;
+        }
+        best = candidate;
+    }
+    best
+}
+
 pub struct PathOrUrlField {
     picker: FilePicker,
     value: Arc<Mutex<PathOrUrlFieldValue>>,
@@ -135,9 +166,21 @@ impl PathOrUrlField {
             let mut value = Self::lock_value(&self.value);
             let old_representation = value.representation.clone();
             let mut new_representation = old_representation.clone();
+            let field_id = ui.make_persistent_id("path-or-url-field");
+            let focused = ui.memory(|memory| memory.has_focus(field_id));
+            // While the field is not being edited, show the end of the path.
+            // When it has focus the real value is handed to the editor, so
+            // typing always works on the whole string.
+            let mut shown = if focused {
+                new_representation.clone()
+            } else {
+                let room = (ui.available_width() - 16.0).max(40.0);
+                ellipsized_tail(ui, &new_representation, room)
+            };
             ui.add_sized(
                 ui.available_size(),
-                TextEdit::singleline(&mut new_representation)
+                TextEdit::singleline(&mut shown)
+                    .id(field_id)
                     .hint_text(self.hint.localize(locale))
                     .text_color_opt(if value.content_descriptor.is_none() {
                         Some(ui.style().visuals.error_fg_color)
@@ -145,6 +188,9 @@ impl PathOrUrlField {
                         None
                     }),
             );
+            if focused && shown != new_representation {
+                new_representation = shown;
+            }
             if new_representation != old_representation {
                 *value = PathOrUrlFieldValue::from_string(new_representation);
             }
