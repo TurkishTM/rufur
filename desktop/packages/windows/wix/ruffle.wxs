@@ -24,7 +24,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
     <?endif?>
 
     <Package
-            Name='Ruffle'
+            Name='Rufur'
             UpgradeCode='$(var.UpgradeCode)'
             Manufacturer='Ruffle LLC'
             Language='1033'
@@ -35,11 +35,11 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
 
         <MajorUpgrade
                 Schedule='afterInstallInitialize'
-                DowngradeErrorMessage='A newer version of Ruffle is already installed. Setup will now exit.'
+                DowngradeErrorMessage='A newer version of Rufur is already installed. Setup will now exit.'
                 AllowSameVersionUpgrades="yes"/>
 
         <Media Id='1' Cabinet='media1.cab' EmbedCab='yes' DiskPrompt='CD-ROM #1'/>
-        <Property Id='DiskPrompt' Value='Ruffle Installation'/>
+        <Property Id='DiskPrompt' Value='Rufur Installation'/>
 
         <Property Id="INSTALLDESKTOPSHORTCUT" Secure="yes" Value="1"/>
 
@@ -72,11 +72,11 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
                     <Component Id='binary0' Guid='*'>
                         <File
                                 Id='DesktopEXE'
-                                Name='ruffle.exe'
+                                Name='rufur.exe'
                                 DiskId='1'
                                 Source='$(CargoBuildDir)/ruffle_desktop.exe'
                                 KeyPath='yes'>
-                            <Shortcut Name="Ruffle" Directory="ProgramMenuFolder" Advertise="yes"
+                            <Shortcut Name="Rufur" Directory="ProgramMenuFolder" Advertise="yes"
                                       WorkingDirectory="INSTALLFOLDER" Icon="Icon.ico"/>
                         </File>
                     </Component>
@@ -85,7 +85,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
                         <CreateFolder/>
                         <RegistryValue Root="HKCU" Key="Software\[Manufacturer]\[ProductName]"
                                        Value="1" Type="integer" KeyPath="yes"/>
-                        <Shortcut Name="Ruffle" Directory="DesktopFolder" Target="[#DesktopEXE]"
+                        <Shortcut Name="Rufur" Directory="DesktopFolder" Target="[#DesktopEXE]"
                                   WorkingDirectory="INSTALLFOLDER" Icon="Icon.ico"/>
                     </Component>
                 </Directory>
@@ -109,7 +109,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
                     <Verb Id='open' Command='Open' TargetFile='DesktopEXE' Argument='"%1"'/>
                 </Extension>
             </ProgId>
-            <ProgId Id='Ruffle.ruf' Description='Ruffle Bundle' Icon="DesktopEXE" IconIndex="1">
+            <ProgId Id='Ruffle.ruf' Description='Rufur Bundle' Icon="DesktopEXE" IconIndex="1">
                 <Extension Id='ruf' ContentType='application/x.ruffle-bundle+zip'>
                     <Verb Id='open' Command='Open' TargetFile='DesktopEXE' Argument='"%1"'/>
                 </Extension>
@@ -125,14 +125,14 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
             <!--
                 Tell windows a few properties about our application, so that it can handle it slightly better in "Open With"
 
-                (wondering how Windows matches these to the ruffle.exe that we install at some arbitrary path the user picks?)
+                (wondering how Windows matches these to the rufur.exe that we install at some arbitrary path the user picks?)
                 (well that's the fun part... it doesn't! Windows SOLELY goes by the filename. Isn't that convenient?!)
                 (rename an executable and suddenly windows can't associate these things with it anymore whoops)
             -->
 
-            <RegistryKey Root="HKCR" Key="Applications\ruffle.exe">
-                <!-- Give Ruffle a better name in the "Open With" dialog, than just "ruffle.exe" -->
-                <RegistryValue Name="FriendlyAppName" Value="Ruffle" Type="string"/>
+            <RegistryKey Root="HKCR" Key="Applications\rufur.exe">
+                <!-- Give the player a better name in the "Open With" dialog, than just "rufur.exe" -->
+                <RegistryValue Name="FriendlyAppName" Value="Rufur" Type="string"/>
 
                 <!-- Hint that we can open certain files -->
                 <RegistryValue Key="SupportedTypes" Name=".swf" Value="" Type="string"/>
@@ -144,7 +144,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
         <Feature
                 Id='Binaries'
                 Title='Application'
-                Description='Installs the Ruffle desktop application'
+                Description='Installs the Rufur desktop application'
                 Level='1'
                 ConfigurableDirectory='INSTALLFOLDER'
                 AllowAdvertise='no'
@@ -159,7 +159,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
             <Feature
                     Id='Environment'
                     Title='PATH Environment Variable'
-                    Description='Add the install location of the Ruffle executable to the PATH system environment variable. This allows Ruffle to be called from any location.'
+                    Description='Add the install location of the Rufur executable to the PATH system environment variable. This allows Rufur to be called from any location.'
                     Level='1'>
                 <ComponentRef Id='Path'/>
             </Feature>
