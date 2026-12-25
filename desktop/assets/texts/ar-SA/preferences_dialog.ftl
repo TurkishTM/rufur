@@ -1,4 +1,4 @@
-preferences-dialog = إعدادات رفل
+preferences-dialog = إعدادات رفر
 preference-locked-by-cli = للقراءة فقط (عُيِّن بواسطة مدخل سطر الأوامر)
 graphics-backend = محرك الرسومات
 graphics-backend-default = افتراضي
@@ -26,8 +26,8 @@ theme-dark = داكن
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = GameMode
 gamemode-tooltip =
-    يطبِّق GameMode مجموعة من التحسينات على جهاز الكمبيوتر و/أو رفل مؤقتًا.
-    يطلب رفل وضع اللعبة فقط عند تشغيل فيلم.
+    يطبِّق GameMode مجموعة من التحسينات على جهاز الكمبيوتر و/أو رفر مؤقتًا.
+    يطلب رفر وضع اللعبة فقط عند تشغيل فيلم.
 gamemode-default = الافتراضي
 gamemode-default-tooltip = سيمكَّن GameMode فقط عند ضبط تفضيل الطاقة على مرتفع.
 # See for context https://wiki.archlinux.org/title/Input_method

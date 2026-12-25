@@ -18,7 +18,7 @@ sha512sums_aarch64=(@SHA512SUM_aarch64@)
 
 package() {
 	cd "$srcdir/"
-	install -Dm755 -t "$pkgdir/usr/bin/" ruffle
+	install -Dm755 -t "$pkgdir/usr/bin/" rufur
 	install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname/" README.md
 	install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE.md
 	install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps/" extras/rs.rufur.Rufur.svg

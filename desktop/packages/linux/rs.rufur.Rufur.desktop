@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name[ar]=رَفل
+Name[ar]=رَفُر
 Name[bs]=Rufur
 Name[cs]=Rufur
 Name[de]=Rufur
@@ -98,7 +98,7 @@ Comment[zh_TW]=播放 Flash 遊戲和動畫
 Comment=Play Flash games & movies
 Icon=rs.rufur.Rufur
 StartupWMClass=rs.rufur.Rufur
-Exec=ruffle %u
+Exec=rufur %u
 MimeType=application/x-shockwave-flash;application/vnd.adobe.flash.movie
 Categories=AudioVideo;Player;Graphics;Viewer;VectorGraphics;Emulator;Game
 Keywords[ar]=الفلاش;swf;مشغل;محاكي
