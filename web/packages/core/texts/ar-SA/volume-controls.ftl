@@ -1,2 +1,2 @@
-volume-controls-mute = إكتم
-volume-controls-unmute = ألغِ الكتم
+volume-controls-mute = كتم الصوت
+volume-controls-unmute = إلغاء كتم الصوت

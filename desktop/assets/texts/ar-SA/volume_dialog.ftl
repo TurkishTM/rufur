@@ -1,3 +1,3 @@
-volume-controls = عناصر التحكم بالصوت
-volume-controls-mute = اكتم
-volume-controls-volume = قوة الصوت
+volume-controls = التحكم في الصوت
+volume-controls-mute = كتم الصوت
+volume-controls-volume = مستوى الصوت

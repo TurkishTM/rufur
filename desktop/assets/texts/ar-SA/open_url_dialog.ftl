@@ -1,3 +1,3 @@
-open-url-dialog-title = أتريد فتح الموقع؟
-open-url-dialog-message = يريد الفيلم فتح هذا الموقع، هل تريد دخوله؟
-open-url-dialog-open = إفتح
+open-url-dialog-title = فتح موقع إلكتروني؟
+open-url-dialog-message = يريد الفيلم فتح الموقع التالي، هل تريد الانتقال إليه؟
+open-url-dialog-open = فتح

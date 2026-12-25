@@ -1,5 +1,5 @@
-bookmarks-dialog = أدِر الإشارات المرجعية
-bookmark-dialog-add = أضِف إشارة مرجعية
+bookmarks-dialog = إدارة الإشارات المرجعية
+bookmark-dialog-add = إضافة إشارة مرجعية
 bookmarks-dialog-name = الاسم
 bookmarks-dialog-location = الموقع
 bookmarks-dialog-no-bookmarks = لا توجد إشارات مرجعية الآن

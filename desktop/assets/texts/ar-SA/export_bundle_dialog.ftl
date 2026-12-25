@@ -1,10 +1,13 @@
-export-bundle-dialog-title = تصدير حُزْمَة ملفات رُفِرْ
-export-bundle-dialog-bundle-name = اسم حُزْمَة الملفات:
-export-bundle-dialog-files-description = اختيار ملفات للإضافة إلى الحُزْمَة:
-export-bundle-dialog-files-select-all = اختيار الكل
+export-bundle-dialog-title = تصدير حزمة رُفر
+export-bundle-dialog-bundle-name = اسم الحزمة:
+export-bundle-dialog-files-description = حدد الملفات التي تريد ضمها إلى الحزمة:
+export-bundle-dialog-files-select-all = تحديد الكل
 export-bundle-dialog-export = تصدير
-export-bundle-dialog-exporting = جاري التصدير...
+export-bundle-dialog-exporting = جارٍ التصدير...
 export-bundle-dialog-exporting-failed = فشل التصدير.
-export-bundle-dialog-error-user-canceled = تم الإلغاء من قبل المستخدم.
-export-bundle-dialog-error-failed-to-show-picker = فشل في عرض ملتقط الملفات
-export-bundle-dialog-error-io-error = فشل في كتابة حُزْمَة الملفات.
+export-bundle-dialog-error-user-canceled = أُلغي بواسطة المستخدم.
+export-bundle-dialog-error-failed-to-show-picker = تعذر عرض منتقي الملفات.
+export-bundle-dialog-error-io-error = خطأ في كتابة الحزمة.
+
+export-bundle-dialog-info-title = ما هي حزمة رُفر؟
+export-bundle-dialog-info-description = حزمة رُفر ملف واحد شامل يضم كل ما يلزم لتشغيل ملف SWF: جميع الملفات المطلوبة والإعدادات. وبفضل الحزمة يعمل ملف SWF لديك مباشرة دون أي إعداد، فلا ملفات ناقصة ولا إعداد يدوي.

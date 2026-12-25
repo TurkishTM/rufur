@@ -1,25 +1,25 @@
 network-settings = إعدادات الشبكة
 player-settings = إعدادات المشغل
-movie-parameters = معامل الفيلم
-custom-base-url = رابط الموقع الأساسي
-spoof-swf-url = حاكِ رابط SWF
-referer-url = الرابط المرجعي
+movie-parameters = معاملات الفيلم
+custom-base-url = عنوان URL أساسي مخصص
+spoof-swf-url = انتحال رابط SWF
+referer-url = رابط المُحيل
 cookie = ملف تعريف الارتباط
 proxy = الوكيل
-upgrade-http = رقِّ HTTP إلى HTTPS
-tcp-connections = إتصالات TCP
-tcp-connections-allow = اسمح
-tcp-connections-ask = اطلب
-tcp-connections-deny = ارفض
-open-url-mode = افتح روابط
-open-url-mode-allow = اسمح
-open-url-mode-confirm = اطلب
-open-url-mode-deny = ارفض
-load-behavior = حمِّل سلوكًا
-load-behavior-streaming = يُبِث الآن
+upgrade-http = ترقية HTTP إلى HTTPS
+tcp-connections = اتصالات TCP
+tcp-connections-allow = السماح
+tcp-connections-ask = السؤال
+tcp-connections-deny = الرفض
+open-url-mode = فتح الروابط
+open-url-mode-allow = السماح
+open-url-mode-confirm = السؤال
+open-url-mode-deny = الرفض
+load-behavior = سلوك التحميل
+load-behavior-streaming = تدفّقي
 load-behavior-delayed = مؤجل
-load-behavior-blocking = يُحجِّب
-max-execution-duration = مدة التنفيذ القصوى
+load-behavior-blocking = حاجب
+max-execution-duration = أقصى مدة للتنفيذ
 max-execution-duration-suffix = { " " } ثوانٍ
 quality = الجودة
 quality-low = منخفضة
@@ -27,51 +27,39 @@ quality-medium = متوسطة
 quality-high = عالية
 quality-best = الأفضل
 quality-high8x8 = عالية (8x8)
-quality-high8x8linear = ارتفاع طولي (8x8)
+quality-high8x8linear = عالية (8x8) خطية
 quality-high16x16 = عالية (16x16)
-quality-high16x16linear = ارتفاع طولي (8x8)
-letterbox = صندوق الرسائل
-letterbox-on = مفعل
+quality-high16x16linear = عالية (16x16) خطية
+letterbox = شرائط سوداء
+letterbox-on = مفعّل
 letterbox-fullscreen = ملء الشاشة فقط
-letterbox-off = مغلق
-align = انحياز المسرح
-align-center = في الوَسَط
-align-left = إلى اليسار
-align-right = إلى اليمين
-align-top = إلى فوق
-align-bottom = إلى أسفل
-align-top-left = إلى فوق-يسار
-align-bottom-left = إلى أسفل-يسار
-align-top-right = إلى فوق-يمين
-align-bottom-right = إلى أسفل-يمين
-align-force = أجبر
-scale-mode = وضع المقياس
-scale-mode-noscale = غير مكبرة (100%)
-scale-mode-noscale-tooltip =
-    يعرض الفيلم بحجمه الأصلي، دون أي تكبير/تصغير.
-    
-    يتوافق مع StageScaleMode.NO_SCALE
-scale-mode-showall = كبر/صغر للإحتواء
-scale-mode-showall-tooltip =
-    يكبر الفيلم ليملأ النافذة قدر الإمكان دون إقتصاص، مع الحفاظ على نسبة طول والعرض.
-    
-    يتوافق مع StageScaleMode.SHOW_ALL
-scale-mode-exactfit = إمتد للإحتواء
-scale-mode-exactfit-tooltip =
-    يضمن أن الفيلم يملأ النافذة بأكملها، بغض النظر عن نسبة الطول والعرض.
-    
-    يتوافق مع StageScaleMode.EXACT_FIT
-scale-mode-noborder = إقتص للإحتواء
-scale-mode-noborder-tooltip =
-    يملأ النافذة بأكملها مع الحفاظ على نسبة الطول والعرض، مع اقتصاص الفيلم إذا لزم الأمر.
-    
-    يتوافق مع StageScaleMode.NO_BORDER
-scale-mode-force = إجبر
-scale-mode-force-tooltip = يمنع الفيلم من تغيير وضع المقياس، ويثبته على الإعداد المحدد.
+letterbox-off = معطّل
+align = محاذاة المسرح
+align-center = الوسط
+align-left = يسار
+align-right = يمين
+align-top = أعلى
+align-bottom = أسفل
+align-top-left = أعلى اليسار
+align-bottom-left = أسفل اليسار
+align-top-right = أعلى اليمين
+align-bottom-right = أسفل اليمين
+align-force = فرض
+scale-mode = وضع التحجيم
+scale-mode-noscale = بدون تحجيم (100%)
+scale-mode-noscale-tooltip = يعرض الفيلم بحجمه الأصلي، دون أي تكبير أو تصغير.
+scale-mode-showall = ملاءمة النافذة
+scale-mode-showall-tooltip = يكبّر الفيلم ليملأ النافذة قدر الإمكان دون اقتصاص، مع الحفاظ على نسبة العرض إلى الارتفاع.
+scale-mode-exactfit = تمديد لملء النافذة
+scale-mode-exactfit-tooltip = يضمن أن يملأ الفيلم النافذة بالكامل، بغض النظر عن نسبة العرض إلى الارتفاع.
+scale-mode-noborder = اقتصاص لملء النافذة
+scale-mode-noborder-tooltip = يملأ النافذة بالكامل مع الحفاظ على نسبة العرض إلى الارتفاع، مع اقتصاص الفيلم عند الحاجة.
+scale-mode-force = فرض
+scale-mode-force-tooltip = يمنع الفيلم من تغيير وضع التحجيم، ويثبّته على الإعداد المحدد.
 player-version = إصدار المشغل
-player-runtime = مدة التشغيل
+player-runtime = بيئة التشغيل
 player-runtime-flash = مشغل فلاش
 player-runtime-air = Adobe AIR
-custom-framerate = معدل إطار مخصص
+custom-framerate = معدل إطارات مخصص
 custom-framerate-suffix = { " " } إطار/ث
-dummy-external-interface = واجهة خارجية زائفة
+dummy-external-interface = واجهة خارجية وهمية

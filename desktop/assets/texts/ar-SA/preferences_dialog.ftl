@@ -1,41 +1,42 @@
-preferences-dialog = إعدادات رُفِرْ
-preference-locked-by-cli = للقراءة فقط (عُيِّن بواسطة مدخل سطر الأوامر)
-graphics-backend = محرك الرسومات
+preferences-dialog = إعدادات رُفر
+preference-locked-by-cli = للقراءة فقط (محدد من سطر الأوامر)
+graphics-backend = الواجهة الخلفية للرسومات
 graphics-backend-default = افتراضي
-graphics-power = إعدادات الطاقة
-graphics-power-low = منخفض (iGPU مثلاً)
-graphics-power-high = مرتفع (GPU مثلاً)
+graphics-power = تفضيل الطاقة
+graphics-power-low = منخفض (مثل iGPU)
+graphics-power-high = مرتفع (مثل GPU)
 language = اللغة
 audio-output-device = جهاز إخراج الصوت
-audio-output-device-default = الإعداد الافتراضي للنظام
-enable-openh264 = مكِّن OpenH264
-show-license = أظهر الترخيص
+audio-output-device-default = افتراضي النظام
+enable-openh264 = تفعيل OpenH264
+show-license = عرض الترخيص
 openh264-license = ترخيص OpenH264
-log-filename-pattern = إسم ملف السجل
-log-filename-pattern-single-file = ملف فردي (rufur.log)
+log-filename-pattern = اسم ملف السجل
+log-filename-pattern-single-file = ملف واحد (rufur.log)
 log-filename-pattern-with-timestamp = مع طابع زمني
-storage-backend = موقع ملف الحفظ
+storage-backend = مكان حفظ الملفات
 storage-backend-disk = القرص
 storage-backend-memory = الذاكرة
-recent-limit = حد الملفات الحديثة
-recent-clear = إمسح
+recent-limit = حد الملفات الأخيرة
+recent-clear = مسح
 theme = المظهر
-theme-system = الإعدادات المبدئية
+theme-system = افتراضي النظام
 theme-light = فاتح
 theme-dark = داكن
 # See for context https://github.com/FeralInteractive/gamemode
 gamemode = GameMode
-gamemode-tooltip =
-    يطبِّق GameMode مجموعة من التحسينات على جهاز الكمبيوتر و/أو رُفِرْ مؤقتًا.
-    يطلب رُفِرْ وضع اللعبة فقط عند تشغيل فيلم.
-gamemode-default = الافتراضي
-gamemode-default-tooltip = سيمكَّن GameMode فقط عند ضبط تفضيل الطاقة على مرتفع.
+gamemode-tooltip = يطبّق GameMode مؤقتًا مجموعة من التحسينات على جهاز الكمبيوتر و/أو رُفر.
+    ولا يطلب رُفر GameMode إلا عند تشغيل فيلم.
+gamemode-default = افتراضي
+gamemode-default-tooltip = لن يُفعَّل GameMode إلا عندما يكون تفضيل الطاقة مضبوطًا على مرتفع.
 # See for context https://wiki.archlinux.org/title/Input_method
-ime-enabled = أسلوب الإدخال
+ime-enabled = طريقة الإدخال
 ime-enabled-experimental = (تجريبي)
-ime-enabled-tooltip = يسمح أسلوب الإدخال بإدخال حروف غير موجودة على لوحة المفاتيح، مثلًا الحروف الصينية، أو اليابانية، أو الكورية.
-ime-enabled-default = المبدئي
+ime-enabled-tooltip = تتيح طريقة الإدخال كتابة حروف غير موجودة على لوحة المفاتيح، مثل الحروف الصينية أو اليابانية أو الكورية.
+ime-enabled-default = افتراضي
 device-font-renderer-tooltip = يحدد الواجهة الخلفية المستخدمة لعرض خطوط الجهاز.
 device-font-renderer-default = افتراضي
 device-font-renderer-embedded = مضمّن
 device-font-renderer-freetype = FreeType
+
+device-font-renderer = عارض خطوط الجهاز

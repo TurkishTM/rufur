@@ -1,3 +1,3 @@
 dialog-ok = حسنًا
-dialog-cancel = ألغِ
+dialog-cancel = إلغاء
 dialog-show-all-files = عرض جميع الملفات
