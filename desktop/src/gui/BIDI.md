@@ -8,8 +8,14 @@ and a third one is still open. Do not confuse them.
    `controller.rs`, `register_script_fallback`.
 2. `reorder_bidi` reversed the characters of each RTL run and mirrored pairs by
    hand before handing the string to epaint, so harfbuzz joined letters that
-   were never adjacent. Fixed in `locale.rs`: runs are emitted in visual order,
-   each run keeps its logical character order, and the shaper orders it.
+   were never adjacent. Fixed in `locale.rs`: runs are emitted in visual order
+   and each run keeps its logical character order, so the shaper joins the
+   letters that are adjacent in the string. The bracket mirroring did not go
+   away with that fix, it moved: `emit_atoms` builds a bracketed group as its
+   closing character, then the group's own atoms, then its opening character,
+   so `(x)` is emitted as `)x(` and `«x»` as `»x«`. That is a character
+   reversed on purpose, and it is the one rule here that ordering alone cannot
+   meet.
 3. Still open: a single string that mixes directions can still place a run
    wrongly. This file is about that one.
 
@@ -18,8 +24,11 @@ and a third one is still open. Do not confuse them.
 `visual_order` (`locale.rs`) decides the drawn order of each line in one pass:
 `order_line` walks the line's words, keeps a bracketed group together and emits
 them in reading order, and `widen_arabic_word_gaps` restores the Arabic word
-gap. No character is reversed and no bracket is mirrored by hand, so every word
-reaches the shaper in its own logical character order.
+gap. Nothing is reversed inside a token: every word reaches the shaper in its
+own logical character order. A bracketed group's marks are the one exception,
+and they are emitted in mirrored order on purpose - closing mark, group,
+opening mark - because a right-to-left reader meets the opening mark on the
+right and this string is drawn left to right.
 
 epaint then lays the result out as **one harfbuzz buffer per text job**:
 `epaint/src/text/text_layout.rs:1663` calls `buffer.guess_segment_properties()`,
@@ -34,6 +43,31 @@ and an Arabic run shaped as LTR loses the joining context at its boundary.
 Most of the desktop UI escapes this by accident: egui gives each label and each
 value its own text job, so each gets its own buffer. Anything that builds one
 string out of an Arabic label and a Latin value will not.
+
+## Known gaps in the ordering that ships today
+
+None of these is fixed, and nothing above should be read as saying otherwise.
+
+- `[ ]` and `{ }` are not treated as pairs. The closing half of either is read
+  as trailing punctuation of the token before it, so the pair comes apart and
+  both halves keep their logical sides: `مرتفع [GPU]` draws as
+  `][GPU مرتفع`. Round brackets and guillemets are paired and mirrored; these
+  two are not.
+- Nested parentheses are right when the inner pair is spaced away from the word
+  before it, and wrong when it shares a token with it. Spaced, at two and three
+  levels: `نص (مثل (GPU)) آخر` draws as `آخر ))GPU( مثل( نص`, `نص (مثل (GPU)
+  آخر) ثم` as `ثم )آخر )GPU( مثل( نص`, and `نص (a (b (c))) آخر` as
+  `آخر )))c( b( a( نص`. Unspaced, `نص (a(b)) آخر` draws as `آخر ))a(b( نص`:
+  the inner pair sits inside the same token as `a`, and `parse_atoms` only looks
+  at the start of a token for an opening bracket, so it is never seen. The
+  spaced form of the same line, `نص (a (b)) آخر`, draws as `آخر ))b( a( نص`,
+  which is what the unspaced form has to produce.
+  `locale::rtl_text_tests::known_gap_nested_group_without_spaces` asserts the
+  wrong output on purpose and carries the right one in its comment.
+- `visual_order` no longer takes the locale, and the job-level fix below needs
+  it again: a job's base direction comes from the locale the job is drawn in,
+  not from the content of the string. The parameter was removed because
+  nothing read it, not because passing it was a mistake.
 
 ## What a complete fix needs
 

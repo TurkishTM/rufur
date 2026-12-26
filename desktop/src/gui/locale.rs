@@ -52,10 +52,24 @@ fn is_rtl_script(c: char) -> bool {
     )
 }
 
+/// The closing character for an opening one, for the bracket pairs this
+/// ordering treats as a unit.
+///
+/// Round brackets and guillemets are here because both are ordinary in an
+/// Arabic string; `[ ]` and `{ }` are not, and are left as plain tokens.
+fn closing_bracket(open: char) -> Option<char> {
+    match open {
+        '(' => Some(')'),
+        '«' => Some('»'),
+        _ => None,
+    }
+}
+
 /// One atom of a line: a single token, or a bracketed group of atoms.
 enum Atom<'a> {
     Token(&'a str),
-    Group(Vec<Atom<'a>>),
+    /// A bracketed group: the character that opens it, and the atoms inside.
+    Group(char, Vec<Atom<'a>>),
 }
 
 /// Punctuation that is read as part of the word before it, and so is drawn on
@@ -66,7 +80,7 @@ fn is_trailing_punctuation(c: char) -> bool {
     // left-to-right run, and moving it would put it on the wrong side.
     matches!(
         c,
-        ':' | ';' | '…' | '.' | ',' | '!' | '?' | ')' | ']' | '}' | '،' | '؟'
+        ':' | ';' | '…' | '.' | ',' | '!' | '?' | ')' | ']' | '}' | '»' | '،' | '؟'
     )
 }
 
@@ -104,15 +118,17 @@ fn parse_atoms<'a>(tokens: &[&'a str]) -> Vec<Atom<'a>> {
     let mut index = 0;
     while index < tokens.len() {
         let token = tokens[index];
-        if token.starts_with('(') {
+        if let Some(open) = token.chars().next()
+            && let Some(close) = closing_bracket(open)
+        {
             let mut depth = 0i32;
             let mut end = None;
             for (offset, candidate) in tokens[index..].iter().enumerate() {
                 for character in candidate.chars() {
-                    match character {
-                        '(' => depth += 1,
-                        ')' => depth -= 1,
-                        _ => {}
+                    if character == open {
+                        depth += 1;
+                    } else if character == close {
+                        depth -= 1;
                     }
                 }
                 if depth <= 0 {
@@ -123,12 +139,17 @@ fn parse_atoms<'a>(tokens: &[&'a str]) -> Vec<Atom<'a>> {
             if let Some(end) = end {
                 let mut inner: Vec<&str> = tokens[index..=end].to_vec();
                 if let Some(first) = inner.first_mut() {
-                    *first = first.strip_prefix('(').unwrap_or(first);
+                    *first = first.strip_prefix(open).unwrap_or(first);
                 }
                 if let Some(last) = inner.last_mut() {
-                    *last = last.strip_suffix(')').unwrap_or(last);
+                    *last = last.strip_suffix(close).unwrap_or(last);
                 }
-                atoms.push(Atom::Group(parse_atoms(&inner)));
+                // A bracket written as its own token leaves an empty token
+                // behind ("( ملف )" is three tokens). An empty token is not a
+                // word, and keeping it would put a separator just inside the
+                // pair, which is the one place nothing may be inserted.
+                inner.retain(|token| !token.is_empty());
+                atoms.push(Atom::Group(open, parse_atoms(&inner)));
                 index = end + 1;
                 continue;
             }
@@ -158,10 +179,17 @@ fn emit_atoms(atoms: &[Atom<'_>], split_punctuation: bool) -> String {
                     parts.push((*token).to_string());
                 }
             }
-            Atom::Group(inner) => {
+            Atom::Group(open, inner) => {
                 // The pair is mirrored and nothing is inserted just inside it:
-                // ")GPU مثل(" and not ") GPU مثل (".
-                parts.push(format!("){}( ", emit_atoms(inner, split_punctuation)));
+                // ")GPU مثل(" and not ") GPU مثل (". The closing character
+                // leads because the string is laid out left to right, so the
+                // character a right-to-left reader meets first has to come
+                // first here.
+                let close = closing_bracket(*open).unwrap_or(*open);
+                parts.push(format!(
+                    "{close}{}{open}",
+                    emit_atoms(inner, split_punctuation)
+                ));
             }
         }
     }
@@ -390,14 +418,11 @@ mod rtl_text_tests {
         visual_order(Cow::Owned(logical.to_string())).into_owned()
     }
 
-    /// Words of the drawn string, ignoring the isolate markers it still
-    /// carries. See the ignored tests at the bottom for why they are still
-    /// there.
+    /// Words of the drawn string. The ordering emits no isolate markers, and
+    /// `no_isolate_markers_reach_the_renderer` below keeps it that way, so a
+    /// word is a word and nothing has to be trimmed out of it.
     fn words(s: &str) -> Vec<&str> {
-        s.split_whitespace()
-            .map(|word| word.trim_matches(|c| c == '\u{2068}' || c == '\u{2069}'))
-            .filter(|word| !word.is_empty())
-            .collect()
+        s.split_whitespace().collect()
     }
 
     // ---- the defect this series fixes: word order in a multi-word label ----
@@ -427,7 +452,8 @@ mod rtl_text_tests {
     #[test]
     fn latin_run_stays_whole() {
         // The Latin run keeps its brackets and its internal order; where it
-        // lands is the open question in the ignored tests below.
+        // lands is what the ordering decides, and the tests at the bottom of
+        // this module record where that is today.
         for (input, latin) in [
             ("مرتفع (GPU)", ")GPU("),
             ("ملف واحد (rufur.log)", ")rufur.log("),
@@ -539,12 +565,13 @@ mod rtl_text_tests {
         );
     }
 
-    // ---- what is still wrong, written down so it cannot quietly come back ----
+    // ---- the red team's findings, each one an assertion on what ships ----
     //
-    // These are the red team's findings. They are the current behaviour, not the
-    // wanted one, so they are ignored until the ordering is redesigned: the
-    // isolate markers have to end up around the Latin run rather than at the
-    // outer ends of the drawn string, and brackets have to keep their sides.
+    // None of these is #[ignore]d, and none of them describes a mechanism that
+    // no longer exists: the ordering emits no isolate markers at all, and the
+    // first test here keeps that true. The nested-bracket test records the
+    // behaviour that is still wrong, so that changing it has to be deliberate
+    // rather than incidental.
 
     #[test]
     fn no_isolate_markers_reach_the_renderer() {
@@ -562,15 +589,54 @@ mod rtl_text_tests {
         }
     }
 
+    /// The one shape that is still wrong, and the work order for fixing it.
+    ///
+    /// Spaced nesting is correct: `nested_groups_keep_their_sides_at_two_and_
+    /// three_levels` above holds it at two and three levels. What breaks is a
+    /// nested pair that shares a token with its neighbour, because `parse_atoms`
+    /// only looks at the start of a token for an opening bracket and never sees
+    /// the inner pair.
+    ///
+    /// What it has to draw, taken from the spaced form of the same line:
+    ///     "آخر ))b( a( نص"
+    /// What it draws today:
+    ///     "آخر ))a(b( نص"
     #[test]
-    fn nested_brackets_keep_both_pairs() {
-        let out = draw(&ar(), "نص (مثل (GPU)) آخر");
-        assert_eq!(words(&out), ["آخر", "))GPU(", "مثل(", "نص"]);
+    fn known_gap_nested_group_without_spaces() {
+        let out = draw(&ar(), "نص (a(b)) آخر");
+        assert_eq!(words(&out), ["آخر", "))a(b(", "نص"]);
         assert_eq!(
             out.matches('(').count(),
             out.matches(')').count(),
             "{out:?}"
         );
+        // The same line with a space before the inner bracket, which is right.
+        assert_eq!(draw(&ar(), "نص (a (b)) آخر"), "آخر ))b( a( نص");
+    }
+
+    #[test]
+    fn nested_groups_keep_their_sides_at_two_and_three_levels() {
+        assert_eq!(draw(&ar(), "نص (مثل (GPU)) آخر"), "آخر ))GPU( مثل( نص");
+        assert_eq!(
+            draw(&ar(), "نص (مثل (GPU) آخر) ثم"),
+            "ثم )آخر )GPU( مثل( نص"
+        );
+        assert_eq!(draw(&ar(), "نص (a (b (c))) آخر"), "آخر )))c( b( a( نص");
+    }
+
+    #[test]
+    fn guillemets_are_mirrored_like_round_brackets() {
+        // « » is the ordinary Arabic quotation mark, so it takes the same path
+        // as a round bracket: one unit, and the closing mark leads. The gap
+        // between two Arabic words is widened on purpose by
+        // `widen_arabic_word_gaps`, so this one is asserted by word: what
+        // matters is that the marks stay on the outside of the group.
+        assert_eq!(
+            words(&draw(&ar(), "نص «ملف آخر» ثم")),
+            ["ثم", "»آخر", "ملف«", "نص"]
+        );
+        assert_eq!(draw(&ar(), "الملف «foo.py» ثم"), "ثم »foo.py« الملف");
+        assert_eq!(draw(&he(), "פתח «קובץ חדש» עכשיו"), "עכשיו »חדש קובץ« פתח");
     }
 
     #[test]
@@ -658,5 +724,29 @@ mod tests {
             draw("ar-SA", "/home/ali/ملفات/رُفر.swf"),
             "/home/ali/ملفات/رُفر.swf"
         );
+    }
+
+    #[test]
+    fn a_bracketed_group_is_followed_by_one_space() {
+        // A group is emitted as one piece and the pieces are joined with a
+        // single space, so the drawn line carries exactly one space where the
+        // group meets the word beside it. Every other assertion in this file
+        // splits on whitespace, which is why the doubled space went unnoticed:
+        // the order was right and only the spacing was wrong.
+        let drawn = visual_order(Cow::Owned("مرتفع (مثل GPU)".to_string())).into_owned();
+        assert_eq!(drawn, ")GPU مثل( مرتفع");
+        assert!(!drawn.contains("  "), "double space in {drawn:?}");
+    }
+
+    #[test]
+    fn a_spaced_group_has_no_space_just_inside_its_marks() {
+        // A bracket written as its own token leaves an empty token once the
+        // mark is stripped, and an empty token became a separator inside the
+        // pair: "( ملف )" drew as ") ملف (". Every test above uses the
+        // unspaced form, which is why nothing caught it.
+        assert_eq!(draw("ar-SA", "( ملف )"), ")ملف(");
+        assert_eq!(draw("ar-SA", "« ملف »"), "»ملف«");
+        assert_eq!(draw("ar-SA", "نص ( ملف ) ثم"), "ثم )ملف( نص");
+        assert_eq!(draw("he-IL", "טקסט « קובץ » כאן"), "כאן »קובץ« טקסט");
     }
 }
