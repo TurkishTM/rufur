@@ -354,7 +354,10 @@ impl OpenDialog {
         // window allows; a left-to-right dialog keeps the width it always had.
         let window_width = egui_ctx.content_rect().width();
         let width = if crate::gui::locale::is_rtl(locale) {
-            (window_width - 8.0).clamp(220.0, 420.0)
+            // 460 rather than 420: the widest control in the option rows asks
+            // for 246 px and the label column for 190, so a 420 px frame left
+            // the last control in each row outside the dialog.
+            (window_width - 8.0).clamp(220.0, 460.0)
         } else {
             (window_width * 0.35).clamp(220.0, 420.0)
         };
@@ -376,8 +379,18 @@ impl OpenDialog {
             .max_width(width)
             .max_height(max_height)
             .show(egui_ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(max_body)
+                // The window sizes itself to the body and the body's height
+                // depends on the window, so one frame cannot settle it: measure
+                // the body, use the measurement on the next frame and keep
+                // repainting until it stops changing. Without this the dialog
+                // stayed at the height of its first frame and the last section
+                // was cut off in a locale whose text is taller.
+                let height_id = ui.make_persistent_id("open-dialog-body-height");
+                let measured = ui
+                    .data(|data| data.get_temp::<f32>(height_id))
+                    .unwrap_or(max_body);
+                let out = egui::ScrollArea::vertical()
+                    .max_height(measured.min(max_body))
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         // Nothing in the option sections may paint outside the dialog's
@@ -397,31 +410,34 @@ impl OpenDialog {
                                 });
                         });
 
-                        crate::gui::widgets::rtl::collapsing_header(
+                        if let Some(network_valid) = crate::gui::widgets::rtl::section(
+                            ui,
                             locale,
                             text(locale, "network-settings"),
-                        )
-                        .show(ui, |ui| {
-                            is_valid &= self.network_settings(locale, ui, width, clip);
-                        });
+                            |ui| self.network_settings(locale, ui, width, clip),
+                        ) {
+                            is_valid &= network_valid;
+                        }
 
-                        crate::gui::widgets::rtl::collapsing_header(
+                        crate::gui::widgets::rtl::section(
+                            ui,
                             locale,
                             text(locale, "player-settings"),
-                        )
-                        .show(ui, |ui| {
-                            self.player_settings(locale, ui, width, clip);
-                        });
+                            |ui| self.player_settings(locale, ui, width, clip),
+                        );
 
-                        crate::gui::widgets::rtl::collapsing_header(
+                        crate::gui::widgets::rtl::section(
+                            ui,
                             locale,
                             text(locale, "movie-parameters"),
-                        )
-                        .show(ui, |ui| {
-                            self.movie_parameters(locale, ui, width, clip);
-                        });
+                            |ui| self.movie_parameters(locale, ui, width, clip),
+                        );
                     });
 
+                if (out.content_size.y - measured).abs() > 0.5 {
+                    ui.data_mut(|data| data.insert_temp(height_id, out.content_size.y));
+                    ui.ctx().request_repaint();
+                }
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
@@ -444,7 +460,10 @@ impl OpenDialog {
         window_width: f32,
         clip: egui::Rect,
     ) -> bool {
-        ui.set_clip_rect(clip);
+        // Intersected with the clip already in force: handing the ui a clip
+        // wider than the one it has expands its max rect, which is what grew
+        // the whole dialog past the width it asked for.
+        ui.set_clip_rect(clip.intersect(ui.clip_rect()));
         let mut is_valid = true;
 
         let layout = section_rows(ui, locale, window_width);
@@ -517,7 +536,10 @@ impl OpenDialog {
         window_width: f32,
         clip: egui::Rect,
     ) {
-        ui.set_clip_rect(clip);
+        // Intersected with the clip already in force: handing the ui a clip
+        // wider than the one it has expands its max rect, which is what grew
+        // the whole dialog past the width it asked for.
+        ui.set_clip_rect(clip.intersect(ui.clip_rect()));
         let layout = section_rows(ui, locale, window_width);
         let gap = if layout.rtl { 8.0 } else { 40.0 };
         Grid::new("open-file-player-options")
@@ -622,27 +644,42 @@ impl OpenDialog {
         window_width: f32,
         clip: egui::Rect,
     ) {
-        ui.set_clip_rect(clip);
+        // Intersected with the clip already in force: handing the ui a clip
+        // wider than the one it has expands its max rect, which is what grew
+        // the whole dialog past the width it asked for.
+        ui.set_clip_rect(clip.intersect(ui.clip_rect()));
+        // Every other button row in the app is laid out from the right, so this
+        // one is too in a right-to-left locale; left to right keeps the row
+        // where it has always been.
+        let row_layout = if crate::gui::locale::is_rtl(locale) {
+            egui::Layout::right_to_left(egui::Align::Center)
+        } else {
+            egui::Layout::left_to_right(egui::Align::Center)
+        };
+        // A layout change on the vertical ui would hand the row the whole
+        // remaining height, so the row is wrapped in a horizontal one first.
         ui.horizontal(|ui| {
-            if ui
-                .button(text(locale, "open-dialog-add-parameter"))
-                .clicked()
-            {
-                self.options
-                    .player
-                    .parameters
-                    .push((Default::default(), Default::default()));
-            }
+            ui.with_layout(row_layout, |ui| {
+                if ui
+                    .button(text(locale, "open-dialog-add-parameter"))
+                    .clicked()
+                {
+                    self.options
+                        .player
+                        .parameters
+                        .push((Default::default(), Default::default()));
+                }
 
-            if ui
-                .add_enabled(
-                    !self.options.player.parameters.is_empty(),
-                    Button::new(text(locale, "open-dialog-remove-parameters")),
-                )
-                .clicked()
-            {
-                self.options.player.parameters.clear();
-            }
+                if ui
+                    .add_enabled(
+                        !self.options.player.parameters.is_empty(),
+                        Button::new(text(locale, "open-dialog-remove-parameters")),
+                    )
+                    .clicked()
+                {
+                    self.options.player.parameters.clear();
+                }
+            });
         });
 
         // The key is the row's label cell and the value its control cell, so
