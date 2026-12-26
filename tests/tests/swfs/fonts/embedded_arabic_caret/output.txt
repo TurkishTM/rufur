@@ -1,0 +1,2 @@
+Click x = 137     Cell = 2     Caret index = 2
+Click x = 167     Cell = 2     Caret index = 3

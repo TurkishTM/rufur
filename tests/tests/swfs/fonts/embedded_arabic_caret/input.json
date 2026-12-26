@@ -1,0 +1,9 @@
+[
+  { "type": "Wait" },
+  { "type": "MouseDown", "pos": [227, 188], "btn": "Left" },
+  { "type": "MouseUp", "pos": [227, 188], "btn": "Left" },
+  { "type": "Wait" },
+  { "type": "MouseDown", "pos": [257, 188], "btn": "Left" },
+  { "type": "MouseUp", "pos": [257, 188], "btn": "Left" },
+  { "type": "Wait" }
+]
