@@ -1214,13 +1214,20 @@ mod tests {
             let text = format!("\u{628}{control}\u{627}");
             let chars: Vec<char> = text.chars().collect();
             let display = shape_for_display(&chars).unwrap();
-            assert_eq!(display.glyph_chars[1], None, "U+{:04X} drew a glyph", control as u32);
+            assert_eq!(
+                display.glyph_chars[1], None,
+                "U+{:04X} drew a glyph",
+                control as u32
+            );
             assert_eq!(drawn(&text), "\u{fe8e}\u{fe91}", "U+{:04X}", control as u32);
         }
         // LRM and RLM are strong bidi marks, so they keep their own level.
         assert_eq!(levels("\u{200f}\u{647}\u{644}\u{627}\u{200f}"), vec![1; 5]);
         // RLM-wrapped هلا draws the same two forms as the bare word.
-        assert_eq!(drawn("\u{200f}\u{647}\u{644}\u{627}\u{200f}"), "\u{fefc}\u{feeb}");
+        assert_eq!(
+            drawn("\u{200f}\u{647}\u{644}\u{627}\u{200f}"),
+            "\u{fefc}\u{feeb}"
+        );
         assert_eq!(drawn("\u{647}\u{644}\u{627}"), "\u{fefc}\u{feeb}");
     }
 
