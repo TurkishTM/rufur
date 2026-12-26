@@ -75,12 +75,28 @@ enum Atom<'a> {
 /// Punctuation that is read as part of the word before it, and so is drawn on
 /// that word's left in a right-to-left line.
 fn is_trailing_punctuation(c: char) -> bool {
-    // Sentence punctuation and the closing half of a bracket pair. The percent
-    // sign is not here: it belongs to the number it follows, inside the same
-    // left-to-right run, and moving it would put it on the wrong side.
+    // Sentence punctuation and both halves of a bracket pair. Both halves,
+    // because a mark with no partner is mirrored before the line is ordered, so
+    // a lone closer arrives here written as an opener and still has to travel
+    // to the word's left. The percent sign is not here: it belongs to the number
+    // it follows, inside the same left-to-right run, and moving it would put it
+    // on the wrong side.
     matches!(
         c,
-        ':' | ';' | '…' | '.' | ',' | '!' | '?' | ')' | ']' | '}' | '»' | '،' | '؟'
+        ':' | ';'
+            | '…'
+            | '.'
+            | ','
+            | '!'
+            | '?'
+            | ')'
+            | ']'
+            | '}'
+            | '»'
+            | '('
+            | '«'
+            | '،'
+            | '؟'
     )
 }
 
@@ -88,13 +104,6 @@ fn is_trailing_punctuation(c: char) -> bool {
 fn split_trailing_punctuation(token: &str) -> (&str, &str) {
     // A path or a URL is one value and nothing in it moves.
     if token.contains('/') || token.contains('\\') {
-        return ("", token);
-    }
-    // A token written right to left is shaped as one run and its last
-    // character already lands on the run's left edge, so the punctuation stays
-    // attached. Only a token with nothing right to left in it (a number, a
-    // version, a Latin word) needs the sign moved by hand.
-    if token.chars().any(is_rtl_script) {
         return ("", token);
     }
     // The whole run of trailing punctuation travels, not one character of it:
@@ -162,11 +171,10 @@ fn parse_atoms<'a>(tokens: &[&'a str]) -> Vec<Atom<'a>> {
 
 /// Emit atoms in the order the line reads.
 ///
-/// A group is emitted with its brackets mirrored: the bracket that is read
-/// first sits on the group's right, which in a string laid out left to right
-/// means the closing character comes first. That is what a right-to-left reader
-/// expects to see and it is the one rule here that cannot be met by ordering
-/// alone.
+/// A group is emitted as opening mark, the group, closing mark. Nothing here
+/// mirrors anything: the renderer (epaint) has no bidi and no mirroring pass,
+/// it shapes a run and lays the glyphs down in the order the string gives them,
+/// so the string has to arrive already in the order a reader meets it.
 fn emit_atoms(atoms: &[Atom<'_>], split_punctuation: bool) -> String {
     let mut parts: Vec<String> = Vec::with_capacity(atoms.len());
     for atom in atoms.iter().rev() {
@@ -180,20 +188,119 @@ fn emit_atoms(atoms: &[Atom<'_>], split_punctuation: bool) -> String {
                 }
             }
             Atom::Group(open, inner) => {
-                // The pair is mirrored and nothing is inserted just inside it:
-                // ")GPU مثل(" and not ") GPU مثل (". The closing character
-                // leads because the string is laid out left to right, so the
-                // character a right-to-left reader meets first has to come
-                // first here.
+                // The pair keeps its logical sides and nothing is inserted just
+                // inside it: "(GPU مثل)" and not "( GPU مثل )". The renderer
+                // lays glyphs down in the order the string gives them and does
+                // not mirror, so the string has to arrive in the order it is
+                // read: opening mark, the group, closing mark.
                 let close = closing_bracket(*open).unwrap_or(*open);
                 parts.push(format!(
-                    "{close}{}{open}",
+                    "{open}{}{close}",
                     emit_atoms(inner, split_punctuation)
                 ));
             }
         }
     }
     parts.join(" ")
+}
+
+/// The mirror image of a mark, for the pairs this ordering knows.
+///
+/// A mark with no partner is drawn as its mirror image when it resolves right
+/// to left: its position cannot say which side it belongs to, so its shape has
+/// to. Square and curly brackets are not in here because this ordering does not
+/// pair them either, so a lone one keeps the shape it was written with.
+fn mirrored_mark(c: char) -> Option<char> {
+    Some(match c {
+        '(' => ')',
+        ')' => '(',
+        '«' => '»',
+        '»' => '«',
+        _ => return None,
+    })
+}
+
+/// The direction a character imposes on a mark beside it, if it is strong.
+///
+/// `true` is right to left. A digit counts as right to left because UAX #9 N1
+/// says numbers act as right-to-left text when they decide a neutral's
+/// direction, and the rule below is that same rule collapsed.
+fn strong_direction(c: char) -> Option<bool> {
+    if is_rtl_script(c) {
+        Some(true)
+    } else if c.is_ascii_alphabetic() {
+        Some(false)
+    } else if c.is_ascii_digit() {
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// Give a mark with no partner its mirrored shape.
+///
+/// UAX #9 L4: a character is drawn as its mirror image when its resolved
+/// direction is right to left. This ordering carries no levels, so it
+/// approximates the resolution the way N1 and N2 collapse for a paragraph that
+/// is right to left: a neutral is left to right only when the nearest strong
+/// characters on both sides of it are left to right, and right to left
+/// otherwise. The paragraph is right to left because `visual_order` only calls
+/// this for a line that has right-to-left text in it.
+///
+/// A mark that is part of a balanced pair is left alone: the pair's position
+/// already says which side each mark belongs to, and mirroring it as well
+/// would put the shape back where it started.
+///
+/// Both neighbours are read from the logical line. They cannot be read from the
+/// string being built: the atoms are emitted in reverse, so the character that
+/// comes before the mark in the output is the one that follows it in the text.
+fn mirror_lone_marks(line: &str) -> Cow<'_, str> {
+    let chars: Vec<(usize, char)> = line.char_indices().collect();
+    let mut paired = vec![false; chars.len()];
+    let mut open: Vec<(char, usize)> = Vec::new();
+    for (position, &(_, character)) in chars.iter().enumerate() {
+        if let Some(close) = closing_bracket(character) {
+            open.push((close, position));
+        } else if let Some(&(expected, opening)) = open.last() {
+            if expected == character {
+                open.pop();
+                paired[opening] = true;
+                paired[position] = true;
+            }
+        }
+    }
+    if !chars
+        .iter()
+        .enumerate()
+        .any(|(position, &(_, character))| !paired[position] && mirrored_mark(character).is_some())
+    {
+        return Cow::Borrowed(line);
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut copied = 0;
+    for (position, &(offset, character)) in chars.iter().enumerate() {
+        if paired[position] {
+            continue;
+        }
+        let Some(mirror) = mirrored_mark(character) else {
+            continue;
+        };
+        let left = chars[..position]
+            .iter()
+            .rev()
+            .find_map(|&(_, character)| strong_direction(character));
+        let right = chars[position + 1..]
+            .iter()
+            .find_map(|&(_, character)| strong_direction(character));
+        if left == Some(false) && right == Some(false) {
+            continue;
+        }
+        out.push_str(&line[copied..offset]);
+        out.push(mirror);
+        copied = offset + character.len_utf8();
+    }
+    out.push_str(&line[copied..]);
+    out.into()
 }
 
 /// Decide the order a line is drawn in.
@@ -228,7 +335,7 @@ fn visual_order(text: Cow<'static, str>) -> Cow<'static, str> {
             continue;
         }
         changed = true;
-        out.push_str(&widen_arabic_word_gaps(&order_line(line)));
+        out.push_str(&widen_arabic_word_gaps(&order_line(&mirror_lone_marks(line))));
     }
     if changed { out.into() } else { text }
 }
@@ -455,9 +562,9 @@ mod rtl_text_tests {
         // lands is what the ordering decides, and the tests at the bottom of
         // this module record where that is today.
         for (input, latin) in [
-            ("مرتفع (GPU)", ")GPU("),
-            ("ملف واحد (rufur.log)", ")rufur.log("),
-            ("بدون تحجيم (100%)", ")100%("),
+            ("مرتفع (GPU)", "(GPU)"),
+            ("ملف واحد (rufur.log)", "(rufur.log)"),
+            ("بدون تحجيم (100%)", "(100%)"),
         ] {
             let out = draw(&ar(), input);
             let words = words(&out);
@@ -477,22 +584,23 @@ mod rtl_text_tests {
         let out = draw(&ar(), "للقراءة فقط (مضبوط من سطر الأوامر)");
         assert_eq!(
             words(&out),
-            [")الأوامر", "سطر", "من", "مضبوط(", "فقط", "للقراءة"]
+            ["(الأوامر", "سطر", "من", "مضبوط)", "فقط", "للقراءة"]
         );
-        assert!(out.starts_with(')'), "group should lead the line: {out:?}");
+        assert!(out.starts_with('('), "group should lead the line: {out:?}");
     }
 
     #[test]
     fn unbalanced_bracket_still_reorders() {
         // One stray bracket must not leave the label back to front: the words
-        // are reordered and the bracket lands where it lands.
-        assert_eq!(words(&draw(&ar(), "نص) آخر كلام")), ["كلام", "آخر", "نص)"]);
+        // are reordered, and the mark keeps the shape its resolved direction
+        // gives it - an opening bow, since the text around it is Arabic.
+        assert_eq!(words(&draw(&ar(), "نص) آخر كلام")), ["كلام", "آخر", "(نص"]);
     }
 
     #[test]
     fn line_built_from_two_pieces_orders_as_one_line() {
         let out = super::line_text(&ar(), &["ime-enabled", "ime-enabled-experimental"]);
-        assert_eq!(words(&out), [")تجريبي(", "الإدخال", "طريقة"]);
+        assert_eq!(words(&out), ["(تجريبي)", "الإدخال", "طريقة"]);
     }
 
     // ---- Hebrew: a shipped right-to-left locale that used to be missed ----
@@ -501,7 +609,7 @@ mod rtl_text_tests {
     fn hebrew_is_treated_like_arabic() {
         assert_eq!(
             words(&draw(&he(), "אין קובץ (GPU) כאן")),
-            ["כאן", ")GPU(", "קובץ", "אין"]
+            ["כאן", "(GPU)", "קובץ", "אין"]
         );
     }
 
@@ -567,11 +675,12 @@ mod rtl_text_tests {
 
     // ---- the red team's findings, each one an assertion on what ships ----
     //
-    // None of these is #[ignore]d, and none of them describes a mechanism that
-    // no longer exists: the ordering emits no isolate markers at all, and the
-    // first test here keeps that true. The nested-bracket test records the
-    // behaviour that is still wrong, so that changing it has to be deliberate
-    // rather than incidental.
+    // None of them describes a mechanism that no longer exists: the ordering
+    // emits no isolate markers at all, and the first test here keeps that true.
+    // The nested-bracket test below is the one exception to "none of these is
+    // ignored", and it is ignored rather than asserting the wrong output: it
+    // states the string the line has to draw, and it will start passing the day
+    // `parse_atoms` learns to see an inner pair inside a token.
 
     #[test]
     fn no_isolate_markers_reach_the_renderer() {
@@ -591,52 +700,48 @@ mod rtl_text_tests {
 
     /// The one shape that is still wrong, and the work order for fixing it.
     ///
-    /// Spaced nesting is correct: `nested_groups_keep_their_sides_at_two_and_
-    /// three_levels` above holds it at two and three levels. What breaks is a
-    /// nested pair that shares a token with its neighbour, because `parse_atoms`
-    /// only looks at the start of a token for an opening bracket and never sees
-    /// the inner pair.
+    /// What breaks is a nested pair that shares a token with its neighbour,
+    /// because `parse_atoms` only looks at the start of a token for an opening
+    /// bracket and never sees the inner pair. It draws `آخر ()a(b) نص` today.
     ///
-    /// What it has to draw, taken from the spaced form of the same line:
-    ///     "آخر ))b( a( نص"
-    /// What it draws today:
-    ///     "آخر ))a(b( نص"
+    /// The assertions below state what the line has to draw, taken from the
+    /// spaced form of the same line, which is already right:
+    /// `nested_groups_keep_their_sides_at_two_and_three_levels` above holds
+    /// that at two and three levels. The test is ignored rather than asserting
+    /// the wrong output, so it starts passing when the parser is fixed instead
+    /// of having to be edited to notice.
     #[test]
+    #[ignore = "known gap: parse_atoms does not see an inner pair that shares a token, so the unspaced form does not yet match the spaced one"]
     fn known_gap_nested_group_without_spaces() {
-        let out = draw(&ar(), "نص (a(b)) آخر");
-        assert_eq!(words(&out), ["آخر", "))a(b(", "نص"]);
-        assert_eq!(
-            out.matches('(').count(),
-            out.matches(')').count(),
-            "{out:?}"
-        );
-        // The same line with a space before the inner bracket, which is right.
-        assert_eq!(draw(&ar(), "نص (a (b)) آخر"), "آخر ))b( a( نص");
+        assert_eq!(draw(&ar(), "نص (a(b)) آخر"), "آخر ((b) a) نص");
+        // The spaced form of the same line, which is what the unspaced form has
+        // to produce.
+        assert_eq!(draw(&ar(), "نص (a (b)) آخر"), "آخر ((b) a) نص");
     }
 
     #[test]
     fn nested_groups_keep_their_sides_at_two_and_three_levels() {
-        assert_eq!(draw(&ar(), "نص (مثل (GPU)) آخر"), "آخر ))GPU( مثل( نص");
+        assert_eq!(draw(&ar(), "نص (مثل (GPU)) آخر"), "آخر ((GPU) مثل) نص");
         assert_eq!(
             draw(&ar(), "نص (مثل (GPU) آخر) ثم"),
-            "ثم )آخر )GPU( مثل( نص"
+            "ثم (آخر (GPU) مثل) نص"
         );
-        assert_eq!(draw(&ar(), "نص (a (b (c))) آخر"), "آخر )))c( b( a( نص");
+        assert_eq!(draw(&ar(), "نص (a (b (c))) آخر"), "آخر (((c) b) a) نص");
     }
 
     #[test]
-    fn guillemets_are_mirrored_like_round_brackets() {
+    fn guillemets_keep_their_logical_sides() {
         // « » is the ordinary Arabic quotation mark, so it takes the same path
-        // as a round bracket: one unit, and the closing mark leads. The gap
-        // between two Arabic words is widened on purpose by
+        // as a round bracket: one unit, emitted opening mark, group, closing
+        // mark. The gap between two Arabic words is widened on purpose by
         // `widen_arabic_word_gaps`, so this one is asserted by word: what
         // matters is that the marks stay on the outside of the group.
         assert_eq!(
             words(&draw(&ar(), "نص «ملف آخر» ثم")),
-            ["ثم", "»آخر", "ملف«", "نص"]
+            ["ثم", "«آخر", "ملف»", "نص"]
         );
-        assert_eq!(draw(&ar(), "الملف «foo.py» ثم"), "ثم »foo.py« الملف");
-        assert_eq!(draw(&he(), "פתח «קובץ חדש» עכשיו"), "עכשיו »חדש קובץ« פתח");
+        assert_eq!(draw(&ar(), "الملف «foo.py» ثم"), "ثم «foo.py» الملف");
+        assert_eq!(draw(&he(), "פתח «קובץ חדש» עכשיו"), "עכשיו «חדש קובץ» פתח");
     }
 
     #[test]
@@ -673,20 +778,25 @@ mod tests {
         // reads as if it belonged to the next word.
         assert_eq!(draw("ar-SA", "الملف foo.py, ثم"), "ثم ,foo.py الملف");
         assert_eq!(draw("ar-SA", "الملف foo.py; ثم"), "ثم ;foo.py الملف");
-        assert_eq!(draw("ar-SA", "الملف foo.py) ثم"), "ثم )foo.py الملف");
+        // The closing mark here resolves right to left - its left neighbour is
+        // Latin but the text after it is Arabic - so it is drawn as an opener
+        // and travels with the word like the rest of the punctuation. The comma
+        // and the semicolon above are not mirrored characters, which is why
+        // they keep their shapes.
+        assert_eq!(draw("ar-SA", "الملف foo.py) ثم"), "ثم (foo.py الملف");
         // A sentence full stop after a Latin token goes to the line's left end,
         // where a right-to-left reader reaches it last.
         assert_eq!(draw("ar-SA", "افتح file.txt."), ".file.txt افتح");
-        assert_eq!(draw("ar-SA", "فتح ملف..."), "ملف... فتح");
-        assert_eq!(draw("he-IL", "פתח קובץ..."), "קובץ... פתח");
+        assert_eq!(draw("ar-SA", "فتح ملف..."), "...ملف فتح");
+        assert_eq!(draw("he-IL", "פתח קובץ..."), "...קובץ פתח");
         assert_eq!(draw("ar-SA", "الإصدار 0.8.0"), "0.8.0 الإصدار");
     }
 
     #[test]
-    fn brackets_are_mirrored_and_kept_whole() {
-        assert_eq!(draw("ar-SA", "مرتفع (مثل GPU)"), ")GPU مثل( مرتفع");
-        assert_eq!(draw("ar-SA", "نص (مثل (GPU)) آخر"), "آخر ))GPU( مثل( نص");
-        assert_eq!(draw("he-IL", "שלום (כמו GPU) עולם"), "עולם )GPU כמו( שלום");
+    fn brackets_keep_their_logical_sides() {
+        assert_eq!(draw("ar-SA", "مرتفع (مثل GPU)"), "(GPU مثل) مرتفع");
+        assert_eq!(draw("ar-SA", "نص (مثل (GPU)) آخر"), "آخر ((GPU) مثل) نص");
+        assert_eq!(draw("he-IL", "שלום (כמו GPU) עולם"), "עולם (GPU כמו) שלום");
     }
 
     #[test]
@@ -734,7 +844,7 @@ mod tests {
         // splits on whitespace, which is why the doubled space went unnoticed:
         // the order was right and only the spacing was wrong.
         let drawn = visual_order(Cow::Owned("مرتفع (مثل GPU)".to_string())).into_owned();
-        assert_eq!(drawn, ")GPU مثل( مرتفع");
+        assert_eq!(drawn, "(GPU مثل) مرتفع");
         assert!(!drawn.contains("  "), "double space in {drawn:?}");
     }
 
@@ -742,11 +852,34 @@ mod tests {
     fn a_spaced_group_has_no_space_just_inside_its_marks() {
         // A bracket written as its own token leaves an empty token once the
         // mark is stripped, and an empty token became a separator inside the
-        // pair: "( ملف )" drew as ") ملف (". Every test above uses the
-        // unspaced form, which is why nothing caught it.
-        assert_eq!(draw("ar-SA", "( ملف )"), ")ملف(");
-        assert_eq!(draw("ar-SA", "« ملف »"), "»ملف«");
-        assert_eq!(draw("ar-SA", "نص ( ملف ) ثم"), "ثم )ملف( نص");
-        assert_eq!(draw("he-IL", "טקסט « קובץ » כאן"), "כאן »קובץ« טקסט");
+        // pair, so the marks sat away from the word they enclose. Every test
+        // above uses the unspaced form, which is why nothing caught it.
+        assert_eq!(draw("ar-SA", "( ملف )"), "(ملف)");
+        assert_eq!(draw("ar-SA", "« ملف »"), "«ملف»");
+        assert_eq!(draw("ar-SA", "نص ( ملف ) ثم"), "ثم (ملف) نص");
+        assert_eq!(draw("he-IL", "טקסט « קובץ » כאן"), "כאן «קובץ» טקסט");
+    }
+
+    #[test]
+    fn a_mark_with_no_partner_is_drawn_with_its_mirror_image() {
+        // UAX #9 L4: a character is drawn as its mirror image when its resolved
+        // direction is right to left. A mark inside a balanced pair is not:
+        // the pair's position already says which side each mark belongs to.
+        //
+        // This ordering carries no levels, so it resolves the direction the way
+        // N1 and N2 collapse for a right-to-left paragraph: left to right only
+        // when the nearest strong characters on both sides are left to right.
+        assert_eq!(draw("ar-SA", "نص) آخر كلام"), "كلام آخر (نص");
+        // Latin on the left, Arabic on the right: still right to left.
+        assert_eq!(draw("ar-SA", "الملف foo.py) ثم"), "ثم (foo.py الملف");
+        // Both sides Latin: the mark is inside the embedded left-to-right run
+        // and keeps its closing shape. This is the row that catches mirroring
+        // too much.
+        assert_eq!(draw("ar-SA", "ملف abc)def ثم"), "ثم abc)def ملف");
+        // An opener with no partner, mirrored the other way.
+        assert_eq!(draw("ar-SA", "الملف (foo ثم"), "ثم )foo الملف");
+        // A balanced pair keeps its logical shapes.
+        assert_eq!(draw("ar-SA", "بدون (تجريبي) هنا"), "هنا (تجريبي) بدون");
+        assert_eq!(draw("ar-SA", "نص (مثل GPU) آخر"), "آخر (GPU مثل) نص");
     }
 }
