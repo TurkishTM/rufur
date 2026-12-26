@@ -1249,15 +1249,22 @@ impl<'gc> LayoutBox<'gc> {
         // the answer to the character's own run, which positions alone cannot
         // say at a run edge - a single right-to-left letter between two Latin
         // ones occupies the same span either way.
-        let text_chars: Vec<char> = text
-            .chars()
-            .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
-            .collect();
-        let char_rtl: Vec<bool> = arabic_shaping::shape_for_display(&text_chars)
-            .map(|display| display.levels)
-            .filter(|levels| levels.len() == offsets.len())
-            .map(|levels| levels.iter().map(|level| level % 2 == 1).collect())
-            .unwrap_or_else(|| vec![false; offsets.len()]);
+        // Match FontLike::evaluate. Embedded glyphs are drawn in logical order,
+        // so their leading edges stay on the left even for Arabic characters.
+        let mut char_rtl = vec![false; offsets.len()];
+        if font_set.font_type().is_device() {
+            let text_chars: Vec<char> = text
+                .chars()
+                .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+                .collect();
+            if let Some(display) = arabic_shaping::shape_for_display(&text_chars)
+                && display.levels.len() == char_rtl.len()
+            {
+                for (rtl, level) in char_rtl.iter_mut().zip(display.levels) {
+                    *rtl = level % 2 == 1;
+                }
+            }
+        }
 
         Self {
             bounds: Default::default(),
