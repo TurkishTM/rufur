@@ -398,7 +398,7 @@ fn is_mark(c: u32) -> bool {
 }
 
 fn is_presentation_form(c: u32) -> bool {
-    matches!(c, 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
+    matches!(c, 0xFB50..=0xFDFF | 0xFE70..=0xFEFC)
 }
 
 /// Whether the character is a strong right-to-left letter (Arabic letters, Hebrew letters).
@@ -623,6 +623,27 @@ fn join_kind(text: &[char], c: &Cluster) -> Join {
 /// characters keep their slot in the visual order and draw nothing.
 fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<char>]) {
     let n = clusters.len();
+    let mut prev_joins = vec![false; n];
+    let mut next_accepts = vec![false; n];
+
+    let mut previous_kind: Option<Join> = None;
+    for k in 0..n {
+        let kind = join_kind(text, &clusters[k]);
+        prev_joins[k] = previous_kind == Some(Join::Dual);
+        if kind != Join::Transparent {
+            previous_kind = Some(kind);
+        }
+    }
+
+    let mut next_kind: Option<Join> = None;
+    for k in (0..n).rev() {
+        let kind = join_kind(text, &clusters[k]);
+        next_accepts[k] = next_kind.is_some_and(|j| j != Join::None);
+        if kind != Join::Transparent {
+            next_kind = Some(kind);
+        }
+    }
+
     for k in 0..n {
         let c = &clusters[k];
         let kind = join_kind(text, c);
@@ -640,18 +661,9 @@ fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<ch
             }
             continue;
         }
-        let prev_joins = (0..k)
-            .rev()
-            .map(|j| join_kind(text, &clusters[j]))
-            .find(|&j| j != Join::Transparent)
-            .is_some_and(|j| j == Join::Dual);
-        let next_accepts = (k + 1..n)
-            .map(|j| join_kind(text, &clusters[j]))
-            .find(|&j| j != Join::Transparent)
-            .is_some_and(|j| j != Join::None);
         if let Some(alef) = c.ligature_alef {
             let forms = find(LAM_ALEF, text[alef] as u32).unwrap();
-            glyph_chars[base] = char::from_u32(forms[usize::from(prev_joins)]);
+            glyph_chars[base] = char::from_u32(forms[usize::from(prev_joins[k])]);
             glyph_chars[alef] = None;
             continue;
         }
@@ -662,7 +674,7 @@ fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<ch
         // no forms at all keeps its own character; its neighbours still join, which is what the
         // joining table is for.
         let shaped = find_forms(o).and_then(|f| {
-            let candidates = match (prev_joins, next_accepts) {
+            let candidates = match (prev_joins[k], next_accepts[k]) {
                 (true, true) => [f[3], f[1], f[0], None],
                 (true, false) => [f[1], f[0], None, None],
                 (false, true) => [f[2], f[0], None, None],
@@ -683,6 +695,9 @@ fn resolve_levels(text: &[char], clusters: &[Cluster]) -> Vec<u8> {
     let mut t: Vec<Bidi> = clusters
         .iter()
         .map(|c| match bidi_class(text[c.idx[0]]) {
+            // Boundary-neutral controls have no glyph or joining behavior. Treating BN as ON
+            // gives it the surrounding paragraph-neutral position while preserving its slot in
+            // visual_order and levels.
             Bidi::BN => Bidi::ON,
             b => b,
         })
