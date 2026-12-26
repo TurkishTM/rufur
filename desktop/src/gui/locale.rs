@@ -83,20 +83,7 @@ fn is_trailing_punctuation(c: char) -> bool {
     // on the wrong side.
     matches!(
         c,
-        ':' | ';'
-            | '…'
-            | '.'
-            | ','
-            | '!'
-            | '?'
-            | ')'
-            | ']'
-            | '}'
-            | '»'
-            | '('
-            | '«'
-            | '،'
-            | '؟'
+        ':' | ';' | '…' | '.' | ',' | '!' | '?' | ')' | ']' | '}' | '»' | '(' | '«' | '،' | '؟'
     )
 }
 
@@ -261,12 +248,12 @@ fn mirror_lone_marks(line: &str) -> Cow<'_, str> {
     for (position, &(_, character)) in chars.iter().enumerate() {
         if let Some(close) = closing_bracket(character) {
             open.push((close, position));
-        } else if let Some(&(expected, opening)) = open.last() {
-            if expected == character {
-                open.pop();
-                paired[opening] = true;
-                paired[position] = true;
-            }
+        } else if let Some(&(expected, opening)) = open.last()
+            && expected == character
+        {
+            open.pop();
+            paired[opening] = true;
+            paired[position] = true;
         }
     }
     if !chars
@@ -335,7 +322,9 @@ fn visual_order(text: Cow<'static, str>) -> Cow<'static, str> {
             continue;
         }
         changed = true;
-        out.push_str(&widen_arabic_word_gaps(&order_line(&mirror_lone_marks(line))));
+        out.push_str(&widen_arabic_word_gaps(&order_line(&mirror_lone_marks(
+            line,
+        ))));
     }
     if changed { out.into() } else { text }
 }
