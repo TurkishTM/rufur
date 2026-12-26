@@ -26,6 +26,19 @@ enum Join {
     Right,
     /// Does not join.
     None,
+    /// Transparent to joining: leaves its neighbours free to join through it, draws no glyph.
+    Transparent,
+}
+
+const ZWNJ: u32 = 0x200C;
+const ZWJ: u32 = 0x200D;
+const ZWSP: u32 = 0x200B;
+const BOM: u32 = 0xFEFF;
+const LRM: u32 = 0x200E;
+const RLM: u32 = 0x200F;
+
+fn is_control(c: u32) -> bool {
+    matches!(c, ZWSP | ZWNJ | ZWJ | BOM | LRM | RLM)
 }
 
 /// Joining type of every Arabic letter in the ranges this module treats as right-to-left, from
@@ -385,7 +398,7 @@ fn is_mark(c: u32) -> bool {
 }
 
 fn is_presentation_form(c: u32) -> bool {
-    matches!(c, 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
+    matches!(c, 0xFB50..=0xFDFF | 0xFE70..=0xFEFC)
 }
 
 /// Whether the character is a strong right-to-left letter (Arabic letters, Hebrew letters).
@@ -411,6 +424,8 @@ enum Bidi {
     CS,
     #[allow(clippy::upper_case_acronyms)]
     NSM,
+    #[allow(clippy::upper_case_acronyms)]
+    BN,
     WS,
     ON,
 }
@@ -418,6 +433,9 @@ enum Bidi {
 fn bidi_class(ch: char) -> Bidi {
     match ch {
         _ if is_mark(ch as u32) => Bidi::NSM,
+        '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}' => Bidi::BN,
+        _ if ch as u32 == LRM => Bidi::L,
+        _ if ch as u32 == RLM => Bidi::R,
         '0'..='9' => Bidi::EN,
         '\u{0660}'..='\u{0669}' | '\u{066B}'..='\u{066C}' => Bidi::AN,
         '\u{06F0}'..='\u{06F9}' => Bidi::EN,
@@ -587,29 +605,65 @@ fn join_kind(text: &[char], c: &Cluster) -> Join {
     if c.ligature_alef.is_some() {
         return Join::Right;
     }
-    find_joining(text[c.idx[0]] as u32).unwrap_or(Join::None)
+    let cp = text[c.idx[0]] as u32;
+    if cp == ZWNJ {
+        return Join::None;
+    }
+    if cp == ZWJ {
+        return Join::Dual;
+    }
+    if is_control(cp) {
+        return Join::Transparent;
+    }
+    find_joining(cp).unwrap_or(Join::None)
 }
 
 /// Replace each character with the contextual form its neighbours call for. A character merged into
-/// a lam-alef becomes `None`, and a letter with no form of its own keeps its own character.
+/// a lam-alef becomes `None`, and a letter with no form of its own keeps its own character. Control
+/// characters keep their slot in the visual order and draw nothing.
 fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<char>]) {
     let n = clusters.len();
+    let mut prev_joins = vec![false; n];
+    let mut next_accepts = vec![false; n];
+
+    let mut previous_kind: Option<Join> = None;
+    for k in 0..n {
+        let kind = join_kind(text, &clusters[k]);
+        prev_joins[k] = previous_kind == Some(Join::Dual);
+        if kind != Join::Transparent {
+            previous_kind = Some(kind);
+        }
+    }
+
+    let mut next_kind: Option<Join> = None;
+    for k in (0..n).rev() {
+        let kind = join_kind(text, &clusters[k]);
+        next_accepts[k] = next_kind.is_some_and(|j| j != Join::None);
+        if kind != Join::Transparent {
+            next_kind = Some(kind);
+        }
+    }
+
     for k in 0..n {
         let c = &clusters[k];
         let kind = join_kind(text, c);
         let base = c.idx[0];
         let o = text[base] as u32;
+        if is_control(o) {
+            for &i in &c.idx {
+                glyph_chars[i] = None;
+            }
+            continue;
+        }
         if kind == Join::None {
             if o == HAMZA {
                 glyph_chars[base] = char::from_u32(HAMZA_ISOLATED);
             }
             continue;
         }
-        let prev_joins = k > 0 && join_kind(text, &clusters[k - 1]) == Join::Dual;
-        let next_accepts = k + 1 < n && join_kind(text, &clusters[k + 1]) != Join::None;
         if let Some(alef) = c.ligature_alef {
             let forms = find(LAM_ALEF, text[alef] as u32).unwrap();
-            glyph_chars[base] = char::from_u32(forms[usize::from(prev_joins)]);
+            glyph_chars[base] = char::from_u32(forms[usize::from(prev_joins[k])]);
             glyph_chars[alef] = None;
             continue;
         }
@@ -620,7 +674,7 @@ fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<ch
         // no forms at all keeps its own character; its neighbours still join, which is what the
         // joining table is for.
         let shaped = find_forms(o).and_then(|f| {
-            let candidates = match (prev_joins, next_accepts) {
+            let candidates = match (prev_joins[k], next_accepts[k]) {
                 (true, true) => [f[3], f[1], f[0], None],
                 (true, false) => [f[1], f[0], None, None],
                 (false, true) => [f[2], f[0], None, None],
@@ -640,7 +694,13 @@ fn resolve_levels(text: &[char], clusters: &[Cluster]) -> Vec<u8> {
     let n = clusters.len();
     let mut t: Vec<Bidi> = clusters
         .iter()
-        .map(|c| bidi_class(text[c.idx[0]]))
+        .map(|c| match bidi_class(text[c.idx[0]]) {
+            // Boundary-neutral controls have no glyph or joining behavior. Treating BN as ON
+            // gives it the surrounding paragraph-neutral position while preserving its slot in
+            // visual_order and levels.
+            Bidi::BN => Bidi::ON,
+            b => b,
+        })
         .collect();
     let base_rtl = t
         .iter()
@@ -1118,5 +1178,61 @@ mod tests {
         // Already-shaped text is left alone, so shaping twice changes nothing.
         assert_eq!(forms("\u{fe8f}"), vec![Some('\u{fe8f}')]);
         assert_eq!(forms(""), vec![]);
+    }
+
+    /// The characters actually drawn, in visual order.
+    fn drawn(text: &str) -> String {
+        let chars: Vec<char> = text.chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+        display
+            .visual_order
+            .iter()
+            .filter_map(|&i| display.glyph_chars[i])
+            .collect()
+    }
+
+    #[test]
+    fn zwnj_breaks_joining_and_draws_nothing() {
+        let chars: Vec<char> = "\u{628}\u{200c}\u{627}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+        assert_eq!(
+            display.glyph_chars,
+            vec![Some('\u{fe8f}'), None, Some('\u{fe8d}')]
+        );
+        assert_eq!(display.visual_order, vec![2, 1, 0]);
+        assert_eq!(drawn("\u{628}\u{200c}\u{627}"), "\u{fe8d}\u{fe8f}");
+        // Persian text with ZWNJ: the forms either side of it match the reference reshaper.
+        assert_eq!(
+            drawn("\u{645}\u{06cc}\u{200c}\u{062e}\u{0648}\u{0627}\u{0647}\u{0645}"),
+            "\u{fee2}\u{feeb}\u{fe8d}\u{feee}\u{fea7}\u{fbfd}\u{fee3}"
+        );
+    }
+
+    #[test]
+    fn transparent_controls_do_not_break_joining_or_draw_a_box() {
+        for control in ['\u{200b}', '\u{200d}', '\u{200e}', '\u{200f}', '\u{feff}'] {
+            let text = format!("\u{628}{control}\u{627}");
+            let chars: Vec<char> = text.chars().collect();
+            let display = shape_for_display(&chars).unwrap();
+            assert_eq!(display.glyph_chars[1], None, "U+{:04X} drew a glyph", control as u32);
+            assert_eq!(drawn(&text), "\u{fe8e}\u{fe91}", "U+{:04X}", control as u32);
+        }
+        // LRM and RLM are strong bidi marks, so they keep their own level.
+        assert_eq!(levels("\u{200f}\u{647}\u{644}\u{627}\u{200f}"), vec![1; 5]);
+        // RLM-wrapped هلا draws the same two forms as the bare word.
+        assert_eq!(drawn("\u{200f}\u{647}\u{644}\u{627}\u{200f}"), "\u{fefc}\u{feeb}");
+        assert_eq!(drawn("\u{647}\u{644}\u{627}"), "\u{fefc}\u{feeb}");
+    }
+
+    #[test]
+    fn control_characters_keep_their_slot_in_the_visual_order() {
+        let text = "\u{200f}\u{628}\u{200c}\u{627}\u{200e}";
+        let chars: Vec<char> = text.chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+        assert_eq!(display.visual_order.len(), text.chars().count());
+        assert_eq!(display.glyph_chars[0], None);
+        assert_eq!(display.glyph_chars[2], None);
+        assert_eq!(display.glyph_chars[4], None);
+        assert_eq!(drawn(text), "\u{fe8d}\u{fe8f}");
     }
 }
