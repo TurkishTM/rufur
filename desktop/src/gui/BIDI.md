@@ -65,19 +65,9 @@ None of these is fixed, and nothing above should be read as saying otherwise.
   `][GPU مرتفع`. Round brackets and guillemets are paired and keep their
   logical sides; these two are not paired at all, and a lone one is not
   mirrored either, since this ordering does not pair them.
-- Nested parentheses are right when the inner pair is spaced away from the word
-  before it, and still wrong when it shares a token with it. Spaced, at two and
-  three levels: `نص (مثل (GPU)) آخر` draws as `آخر ((GPU) مثل) نص`,
-  `نص (مثل (GPU) آخر) ثم` as `ثم (آخر (GPU) مثل) نص`, and `نص (a (b (c))) آخر`
-  as `آخر (((c) b) a) نص`. The first of those was checked against Chrome, which
-  draws the same string. Unspaced, `نص (a(b)) آخر` draws as `آخر ()a(b) نص`:
-  the inner pair sits inside the same token as `a`, and `parse_atoms` only looks
-  at the start of a token for an opening bracket, so it is never seen. The
-  spaced form of the same line, `نص (a (b)) آخر`, draws as `آخر ((b) a) نص`,
-  which is what the unspaced form has to produce.
-  `locale::rtl_text_tests::known_gap_nested_group_without_spaces` is marked
-  ignored and asserts the string above, so it starts passing when `parse_atoms`
-  learns to see the inner pair.
+- Nested groups keep their own delimiters even when a word touches a pair.
+  Both `نص (a(b)) آخر` and `نص (a (b)) آخر` draw as `آخر ((b) a) نص`.
+  Paths and URLs stay intact inside a group.
 - `visual_order` no longer takes the locale, and the job-level fix below needs
   it again: a job's base direction comes from the locale the job is drawn in,
   not from the content of the string. The parameter was removed because
