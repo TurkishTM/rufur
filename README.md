@@ -15,21 +15,29 @@ project.
 
 ## Where it stands
 
-Rufur builds and runs today because Ruffle does.
-What is meant to make it
-different is not on `master` yet:
+Rufur builds and runs today because Ruffle does. This section is kept current.
 
-- **Arabic shaping.** Arabic letters are drawn in their isolated forms, so words
-  do not join.
-- **Bidirectional text.** Mixed Arabic and Latin text is laid out in logical
-  order rather than by the Unicode bidirectional algorithm.
+### In progress
 
-Each of those is tracked in the issue tracker.
+- Desktop right-to-left text and dialogs (#64): patch ready, unmerged, on the
+ owner's decision.
+
+### What has landed
+
+- Arabic shaping: joined letter forms for device-font text, from the Unicode
+ ArabicShaping tables (#11).
+- Bidirectional ordering: mixed Arabic and Latin text laid out in logical order
+ (#12).
+- Control characters draw nothing on the device-font path, with joining
+ preserved (#70), and the caret direction follows embedded-font drawing (#71).
+- Control characters draw nothing on the embedded-font path either: the six
+ formatting controls are skipped before they reach the font, so the text keeps
+ its 90 px width instead of 120 px (#73). A fixture fails without the fix, and a
+ unit test pins the measured width.
+- The rustfmt repair that lets the lint job run on master again.
 
 If you want to play Flash content today, Ruffle is the finished player and Rufur
 is not yet better than it.
-If you want to help build a player that renders Arabic
-correctly, this is the place.
 
 ## Building
 
