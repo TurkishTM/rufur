@@ -60,7 +60,6 @@ tracing-subscriber = { workspace = true }
 tracing-tracy = { version = "0.11.3", optional = true, features = ["demangle"] }
 ttf-parser = "0.25"
 unic-langid = "0.9.6"
-unicode-bidi = "0.3.18"
 url = { workspace = true }
 walkdir = { workspace = true }
 webbrowser = "1.2.4"

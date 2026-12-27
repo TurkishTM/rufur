@@ -4933,7 +4933,6 @@ dependencies = [
  "tracing-tracy",
  "ttf-parser",
  "unic-langid",
- "unicode-bidi",
  "url",
  "vergen",
  "vergen-gitcl",
@@ -6634,12 +6633,6 @@ dependencies = [
  "syn 2.0.119",
  "unic-langid-impl",
 ]
-
-[[package]]
-name = "unicode-bidi"
-version = "0.3.18"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
 
 [[package]]
 name = "unicode-general-category"

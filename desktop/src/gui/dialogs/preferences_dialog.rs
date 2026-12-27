@@ -190,13 +190,10 @@ impl PreferencesDialog {
                     }
 
                     ui.horizontal(|ui| {
-                        // The save button goes at the end of the reading direction.
-                        let save_layout = if layout.rtl {
-                            egui::Layout::left_to_right(egui::Align::Center)
-                        } else {
-                            egui::Layout::right_to_left(egui::Align::Center)
-                        };
-                        ui.with_layout(save_layout, |ui| {
+                        // Every other dialog in the app puts its buttons against
+                        // the right end of the row, in both directions, so this
+                        // one does the same instead of flipping them.
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if Button::new(text(locale, "save")).ui(ui).clicked() {
                                 self.save();
                                 should_close = true;
