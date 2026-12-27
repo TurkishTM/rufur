@@ -16,18 +16,29 @@ project.
 ## Where it stands
 
 Rufur builds and runs today because Ruffle does.
-What is meant to make it
-different is not on `master` yet:
+Both of the things that
+make it different are on `master` now, in part:
 
-- **Arabic shaping.** Arabic letters are drawn in their isolated forms, so words
-  do not join.
-- **Bidirectional text.** Mixed Arabic and Latin text is laid out in logical
-  order rather than by the Unicode bidirectional algorithm.
+- **Arabic shaping.** Arabic letters are drawn in their contextual forms, so
+  words join, in the player's own interface and in SWF text drawn with device
+  fonts.
+  Glyphs drawn from a font embedded in the SWF are still drawn in logical
+  order.
+  Not handled yet: mark positioning, explicit bidirectional control characters,
+  and line breaking in visual order.
+- **Bidirectional text.** The player's own interface - menus, dialogs and
+  labels - is laid out right to left when the interface language is Arabic,
+  with brackets, guillemets and ellipses drawn on the correct sides.
+  Text inside a SWF file is still laid out in logical order rather than by the
+  Unicode bidirectional algorithm, and one interface string that mixes Arabic
+  and Latin can still place a run wrongly; `desktop/src/gui/BIDI.md` records
+  what is left.
 
-Each of those is tracked in the issue tracker.
+Both are tracked in the issue tracker, along with what is left of them.
 
-If you want to play Flash content today, Ruffle is the finished player and Rufur
-is not yet better than it.
+If you want to play Flash content today, Ruffle is the finished player; Rufur
+differs in how it draws Arabic, and it is not yet better than Ruffle at
+anything else.
 If you want to help build a player that renders Arabic
 correctly, this is the place.
 
