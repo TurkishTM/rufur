@@ -538,7 +538,15 @@ impl TextSpan {
     /// It is assumed that the two text spans being considered are adjacent;
     /// and we have no way of checking, so this function doesn't check that.
     fn can_merge(&self, rhs: &Self) -> bool {
-        self.font == rhs.font
+        self.font.color == rhs.font.color && self.same_layout(rhs)
+    }
+
+    /// Colour affects painting, but does not change the shape of a glyph.
+    pub(super) fn same_layout(&self, rhs: &Self) -> bool {
+        self.font.face == rhs.font.face
+            && self.font.size == rhs.font.size
+            && self.font.letter_spacing == rhs.font.letter_spacing
+            && self.font.kerning == rhs.font.kerning
             && self.style == rhs.style
             && self.align == rhs.align
             && self.left_margin == rhs.left_margin

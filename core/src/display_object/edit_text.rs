@@ -1304,6 +1304,7 @@ impl<'gc> EditText<'gc> {
             let descent = metrics.descent(params.height());
             let caret_height = ascent + descent;
             let mut caret_x = Twips::ZERO;
+            let layout = self.0.layout.borrow();
             font.evaluate(
                 text,
                 params,
@@ -1321,6 +1322,12 @@ impl<'gc> EditText<'gc> {
                                 perspective_projection: transform.perspective_projection,
                                 tz: transform.tz,
                             });
+                        } else if lbox.is_text_box()
+                            && let Some(color) = layout.color_override(start + pos)
+                        {
+                            let mut painted = transform.clone();
+                            painted.color_transform.set_mult_color(color);
+                            context.transform_stack.push(&painted);
                         } else {
                             context.transform_stack.push(transform);
                         }
