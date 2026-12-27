@@ -112,6 +112,9 @@ fn split_trailing_punctuation(token: &str) -> (&str, &str) {
 /// or changing ordinary top-level tokens such as function names.
 fn group_tokens<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
     let mut parts = Vec::with_capacity(tokens.len());
+    // Match across words, so a group like a(b c) is still one pair. If the
+    // marks are unbalanced, keep the original word boundaries throughout.
+    let mut expected = Vec::new();
     for &token in tokens {
         if token.contains(['/', '\\']) {
             parts.push(token);
@@ -119,10 +122,16 @@ fn group_tokens<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
         }
         let mut start = 0;
         for (i, c) in token.char_indices() {
-            let end = match c {
-                '(' | '«' => i,
-                ')' | '»' => i + c.len_utf8(),
-                _ => continue,
+            let end = if let Some(close) = closing_bracket(c) {
+                expected.push(close);
+                i
+            } else if mirrored_mark(c).is_some() {
+                if expected.pop() != Some(c) {
+                    return tokens.to_vec();
+                }
+                i + c.len_utf8()
+            } else {
+                continue;
             };
             if start < end {
                 parts.push(&token[start..end]);
@@ -133,7 +142,11 @@ fn group_tokens<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
             parts.push(&token[start..]);
         }
     }
-    parts
+    if expected.is_empty() {
+        parts
+    } else {
+        tokens.to_vec()
+    }
 }
 
 /// Parse tokens into atoms, treating a bracketed group as one atom and nesting
@@ -173,6 +186,7 @@ fn parse_atoms<'a>(tokens: &[&'a str]) -> Vec<Atom<'a>> {
                 // behind ("( ملف )" is three tokens). An empty token is not a
                 // word, and keeping it would put a separator just inside the
                 // pair, which is the one place nothing may be inserted.
+                inner.retain(|token| !token.is_empty());
                 atoms.push(Atom::Group(open, parse_atoms(&group_tokens(&inner))));
                 index = end + 1;
                 continue;
@@ -276,10 +290,13 @@ fn mirror_lone_marks(line: &str) -> Cow<'_, str> {
     for (position, &(_, character)) in chars.iter().enumerate() {
         if let Some(close) = closing_bracket(character) {
             open.push((close, position));
-        } else if let Some(&(expected, opening)) = open.last()
-            && expected == character
+        } else if mirrored_mark(character).is_some()
+            && let Some(index) = open.iter().rposition(|&(close, _)| close == character)
         {
-            open.pop();
+            // An unmatched inner opener must not hide the outer pair, e.g.
+            // the guillemets around «a)b(c». Leave skipped marks unpaired.
+            let opening = open[index].1;
+            open.truncate(index);
             paired[opening] = true;
             paired[position] = true;
         }
@@ -728,6 +745,14 @@ mod rtl_text_tests {
             draw(&ar(), "نص (/tmp/a(b).swf) آخر"),
             "آخر (/tmp/a(b).swf) نص"
         );
+    }
+
+    #[test]
+    fn unbalanced_inner_marks_do_not_split_a_word() {
+        assert_eq!(super::group_tokens(&["a)b("]), ["a)b("]);
+        assert_eq!(super::group_tokens(&["a(b"]), ["a(b"]);
+        assert_eq!(draw(&ar(), "نص «a)b(c» آخر"), "آخر «a)b(c» نص");
+        assert_eq!(draw(&ar(), "نص (a(b c)) آخر"), "آخر ((c b) a) نص");
     }
 
     #[test]
