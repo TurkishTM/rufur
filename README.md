@@ -26,8 +26,10 @@ Rufur builds and runs today because Ruffle does. This section is kept current.
 
 - Arabic shaping: joined letter forms for device-font text, from the Unicode
  ArabicShaping tables (#11).
-- Bidirectional ordering: mixed Arabic and Latin text laid out in logical order
- (#12).
+- Right-to-left text in the desktop UI: each run keeps its logical letter order
+ and the shaper orders it, and the caret follows the character's own bidi level
+ (#46, #71). The Unicode bidirectional algorithm is not in the tree; #12 tracks
+ that.
 - Control characters draw nothing on the device-font path, with joining
  preserved (#70), and the caret direction follows embedded-font drawing (#71).
 - Control characters draw nothing on the embedded-font path either: the six

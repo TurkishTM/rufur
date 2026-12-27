@@ -218,7 +218,13 @@ pub trait FontLike<'gc> {
         let mut char_indices = chars().peekable();
         while let Some((pos, c)) = char_indices.next() {
             let next_char = char_indices.peek().map(|(_, ch)| *ch);
-            step(pos, c, c, next_char, arabic_shaping::is_control(c as u32));
+            step(
+                pos,
+                c,
+                c,
+                next_char,
+                arabic_shaping::is_dropped_formatting_control(c as u32),
+            );
         }
     }
 
@@ -273,6 +279,7 @@ mod tests {
         gc_context: &Mutation<'gc>,
         renderer: &mut NullRenderer,
         glyphs: &[(u16, u16)],
+        font_type: FontType,
     ) -> Font<'gc> {
         Font::from_font2_tag(
             gc_context,
@@ -295,7 +302,7 @@ mod tests {
                 flags: swf::FontFlag::empty(),
             },
             swf::UTF_8,
-            FontType::Embedded,
+            font_type,
         )
     }
 
@@ -311,6 +318,7 @@ mod tests {
                 gc_context,
                 &mut renderer,
                 &[(0x0628, 500), (0x200B, 500), (0x0627, 500), (0x00AD, 500)],
+                FontType::Embedded,
             );
 
             // Seen, ZWSP, alef. The control has a glyph of its own here and would measure 500
@@ -323,11 +331,35 @@ mod tests {
             assert_eq!(font.measure(plain, params()), Twips::new(1000));
 
             // A character just outside the set still draws and still takes its advance, so
-            // widening `is_control` to include it fails here instead of silently stopping the
+            // widening `is_dropped_formatting_control` to include it fails here instead of silently stopping the
             // drawing. U+00AD is the nearest neighbour: a formatting control by any other name,
             // and not one this pass drops.
             let soft_hyphen = WStr::from_units(&[0x0628u16, 0x00AD, 0x0627]);
             assert_eq!(font.measure(soft_hyphen, params()), Twips::new(1500));
+
+            // The loop that drops them is the shared unshaped loop, not the shaping pass, so
+            // it also covers device text that holds no right-to-left letter: `ab` ZWNJ `cd`
+            // took the control's advance before this change and takes nothing now.
+            let device = embedded_font(
+                gc_context,
+                &mut renderer,
+                &[
+                    (0x0061, 500),
+                    (0x0062, 500),
+                    (0x0063, 500),
+                    (0x0064, 500),
+                    (0x200C, 500),
+                ],
+                FontType::Device,
+            );
+            let joined = WStr::from_units(&[0x0061u16, 0x0062, 0x200C, 0x0063, 0x0064]);
+            let unjoined = WStr::from_units(&[0x0061u16, 0x0062, 0x0063, 0x0064]);
+            // Equal widths: the control contributes nothing. Before the change the joined form
+            // was wider by the control's advance, which is the stroke that used to be drawn.
+            assert_eq!(
+                device.measure(joined, params()),
+                device.measure(unjoined, params())
+            );
 
             // The control still reports its own logical position, with no advance and the next
             // letter at the pen position the control found.
