@@ -11,9 +11,10 @@ shows up twice: in the drawn text and in the measured width.
 Each row sets the same three letters, ب + control + ات, at 40 px in that font
 and traces the field's width, its length and whether its text is unchanged.
 With the control taking the empty glyph and zero advance that the shaped path
-already gives a character with no glyph, every row measures 90 px and keeps
-its four characters. Before that change the six control rows measured 120 px:
-the extra 30 px is the test glyph's advance.
+already gives a character with no glyph, the six control rows each measure 90 px
+and keep their four characters. The None row has no control between its letters,
+so it measures 90 px with three. Before that change the six control rows measured
+120 px: the extra 30 px is the test glyph's advance.
 
 The width is what this test pins. A drawn-string assertion would pass while the
 width drifted, which is exactly how the bug arrived.
@@ -33,3 +34,4 @@ java -jar tools/asc/asc.jar -AS3 -import "$PLAYERGLOBAL_IMPORT" -swf Hidden,640,
 node "$dir/mkHidden.mjs"
 cp "$dir/EmbeddedHidden.swf" "$dir/test.swf"
 ```
+
