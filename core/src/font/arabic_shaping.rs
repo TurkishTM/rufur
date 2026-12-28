@@ -37,7 +37,10 @@ const BOM: u32 = 0xFEFF;
 const LRM: u32 = 0x200E;
 const RLM: u32 = 0x200F;
 
-fn is_control(c: u32) -> bool {
+/// The six formatting controls the shaping pass drops: U+200B, U+200C, U+200D, U+200E, U+200F
+/// and U+FEFF. Explicit bidi embeddings and overrides (U+202A to U+202E, U+2066 to U+2069), the
+/// Arabic letter mark (U+061C) and the soft hyphen (U+00AD) are outside this set.
+pub(crate) fn is_dropped_formatting_control(c: u32) -> bool {
     matches!(c, ZWSP | ZWNJ | ZWJ | BOM | LRM | RLM)
 }
 
@@ -612,7 +615,7 @@ fn join_kind(text: &[char], c: &Cluster) -> Join {
     if cp == ZWJ {
         return Join::Dual;
     }
-    if is_control(cp) {
+    if is_dropped_formatting_control(cp) {
         return Join::Transparent;
     }
     find_joining(cp).unwrap_or(Join::None)
@@ -649,7 +652,7 @@ fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<ch
         let kind = join_kind(text, c);
         let base = c.idx[0];
         let o = text[base] as u32;
-        if is_control(o) {
+        if is_dropped_formatting_control(o) {
             for &i in &c.idx {
                 glyph_chars[i] = None;
             }

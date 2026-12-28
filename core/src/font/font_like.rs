@@ -124,8 +124,9 @@ pub trait FontLike<'gc> {
         //  - `c` is the character to draw: normally the text's own character, or its contextual
         //    presentation form when Arabic text is shaped for display.
         //  - `original` is the text's own character, used if the font has no glyph for `c`.
-        //  - `absorbed` marks a character merged into its neighbour (lam-alef ligature): it takes no
-        //    space and draws nothing.
+        //  - `absorbed` marks a character that takes no space and draws nothing: either one merged
+        //    into its neighbour (lam-alef ligature) or one of the six control characters the
+        //    shaping pass already drops (U+200B, U+200C, U+200D, U+200E, U+200F, U+FEFF).
         let mut step =
             |pos: usize, c: char, original: char, next_char: Option<char>, absorbed: bool| {
                 let resolution = if absorbed {
@@ -217,7 +218,13 @@ pub trait FontLike<'gc> {
         let mut char_indices = chars().peekable();
         while let Some((pos, c)) = char_indices.next() {
             let next_char = char_indices.peek().map(|(_, ch)| *ch);
-            step(pos, c, c, next_char, false);
+            step(
+                pos,
+                c,
+                c,
+                next_char,
+                arabic_shaping::is_dropped_formatting_control(c as u32),
+            );
         }
     }
 
@@ -235,4 +242,141 @@ pub trait FontLike<'gc> {
 
 fn round_to_pixel(t: Twips) -> Twips {
     Twips::from_pixels(t.to_pixels().round())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EvalParameters, FontLike};
+    use crate::font::{Font, FontType};
+    use crate::string::WStr;
+    use gc_arena::{Arena, Mutation, Static};
+    use ruffle_render::backend::ViewportDimensions;
+    use ruffle_render::backend::null::NullRenderer;
+    use swf::Twips;
+
+    fn renderer() -> NullRenderer {
+        NullRenderer::new(ViewportDimensions {
+            width: 100,
+            height: 80,
+            scale_factor: 1.0,
+        })
+    }
+
+    fn params() -> EvalParameters {
+        EvalParameters {
+            height: Twips::new(1024),
+            letter_spacing: Twips::ZERO,
+            kerning: false,
+            color: swf::Color::from_rgb(0, 255),
+        }
+    }
+
+    /// An embedded font with one glyph per code point, each `advance` units wide.
+    ///
+    /// Control characters are given glyphs of their own on purpose: a font that does not map
+    /// them cannot show the difference this test is about.
+    fn embedded_font<'gc>(
+        gc_context: &Mutation<'gc>,
+        renderer: &mut NullRenderer,
+        glyphs: &[(u16, u16)],
+        font_type: FontType,
+    ) -> Font<'gc> {
+        Font::from_font2_tag(
+            gc_context,
+            renderer,
+            swf::Font2 {
+                version: 2,
+                id: 1,
+                name: swf::SwfStr::from_bytes(b"Test"),
+                language: swf::Language::Unknown,
+                layout: None,
+                glyphs: glyphs
+                    .iter()
+                    .map(|&(code, advance)| swf::Glyph {
+                        shape_records: Vec::new(),
+                        code,
+                        advance,
+                        bounds: None,
+                    })
+                    .collect(),
+                flags: swf::FontFlag::empty(),
+            },
+            swf::UTF_8,
+            font_type,
+        )
+    }
+
+    #[test]
+    fn a_control_character_measures_nothing_on_the_embedded_path() {
+        // An embedded font never enters the shaping pass, so every character of the text is
+        // looked up in the font. A font that maps a formatting control draws its glyph and
+        // takes its advance, which is the box the issue reports: three letters measured 120 px
+        // instead of 90 px.
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let mut renderer = renderer();
+            let font = embedded_font(
+                gc_context,
+                &mut renderer,
+                &[(0x0628, 500), (0x200B, 500), (0x0627, 500), (0x00AD, 500)],
+                FontType::Embedded,
+            );
+
+            // Seen, ZWSP, alef. The control has a glyph of its own here and would measure 500
+            // before the change, so the width below is what pins it.
+            let text = WStr::from_units(&[0x0628u16, 0x200B, 0x0627]);
+            assert_eq!(font.measure(text, params()), Twips::new(1000));
+
+            // The same width as the two letters with no control between them.
+            let plain = WStr::from_units(&[0x0628u16, 0x0627]);
+            assert_eq!(font.measure(plain, params()), Twips::new(1000));
+
+            // A character just outside the set still draws and still takes its advance, so
+            // widening `is_dropped_formatting_control` to include it fails here instead of silently stopping the
+            // drawing. U+00AD is the nearest neighbour: a formatting control by any other name,
+            // and not one this pass drops.
+            let soft_hyphen = WStr::from_units(&[0x0628u16, 0x00AD, 0x0627]);
+            assert_eq!(font.measure(soft_hyphen, params()), Twips::new(1500));
+
+            // The loop that drops them is the shared unshaped loop, not the shaping pass, so
+            // it also covers device text that holds no right-to-left letter: `ab` ZWNJ `cd`
+            // took the control's advance before this change and takes nothing now.
+            let device = embedded_font(
+                gc_context,
+                &mut renderer,
+                &[
+                    (0x0061, 500),
+                    (0x0062, 500),
+                    (0x0063, 500),
+                    (0x0064, 500),
+                    (0x200C, 500),
+                ],
+                FontType::Device,
+            );
+            let joined = WStr::from_units(&[0x0061u16, 0x0062, 0x200C, 0x0063, 0x0064]);
+            let unjoined = WStr::from_units(&[0x0061u16, 0x0062, 0x0063, 0x0064]);
+            // Equal widths: the control contributes nothing. Before the change the joined form
+            // was wider by the control's advance, which is the stroke that used to be drawn.
+            assert_eq!(
+                device.measure(joined, params()),
+                device.measure(unjoined, params())
+            );
+
+            // The control still reports its own logical position, with no advance and the next
+            // letter at the pen position the control found.
+            let mut walk = Vec::new();
+            font.evaluate(text, params(), |pos, _, glyph, advance, x| {
+                walk.push((pos, x.get(), advance.get(), glyph.character()));
+            });
+            assert_eq!(
+                walk,
+                vec![
+                    (0, 0, 500, '\u{0628}'),
+                    (1, 500, 0, '\u{200B}'),
+                    (2, 500, 500, '\u{0627}'),
+                ]
+            );
+
+            Static(())
+        });
+    }
 }
