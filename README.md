@@ -15,31 +15,32 @@ project.
 
 ## Where it stands
 
-Rufur builds and runs today because Ruffle does. This section is kept current.
+Rufur builds and runs today because Ruffle does.
+Both of the things that
+make it different are on `master` now, in part:
 
-### In progress
+- **Arabic shaping.** Arabic letters are drawn in their contextual forms, so
+  words join, in the player's own interface and in SWF text drawn with device
+  fonts.
+  Glyphs drawn from a font embedded in the SWF are still drawn in logical
+  order.
+  Not handled yet: mark positioning, explicit bidirectional control characters,
+  and line breaking in visual order.
+- **Bidirectional text.** The player's own interface - menus, dialogs and
+  labels - is laid out right to left when the interface language is Arabic,
+  with brackets, guillemets and ellipses drawn on the correct sides.
+  Text inside a SWF file is still laid out in logical order rather than by the
+  Unicode bidirectional algorithm, and one interface string that mixes Arabic
+  and Latin can still place a run wrongly; `desktop/src/gui/BIDI.md` records
+  what is left.
 
-- Desktop right-to-left text and dialogs (#64): patch ready, unmerged, on the
- owner's decision.
+Both are tracked in the issue tracker, along with what is left of them.
 
-### What has landed
-
-- Arabic shaping: joined letter forms for device-font text, from the Unicode
- ArabicShaping tables (#11).
-- Right-to-left text in the desktop UI: each run keeps its logical letter order
- and the shaper orders it, and the caret follows the character's own bidi level
- (#46, #71). The Unicode bidirectional algorithm is not in the tree; #12 tracks
- that.
-- Control characters draw nothing on the device-font path, with joining
- preserved (#70), and the caret direction follows embedded-font drawing (#71).
-- Control characters draw nothing on the embedded-font path either: the six
- formatting controls are skipped before they reach the font, so the text keeps
- its 90 px width instead of 120 px (#73). A fixture fails without the fix, and a
- unit test pins the measured width.
-- The rustfmt repair that lets the lint job run on master again.
-
-If you want to play Flash content today, Ruffle is the finished player and Rufur
-is not yet better than it.
+If you want to play Flash content today, Ruffle is the finished player; Rufur
+differs in how it draws Arabic, and it is not yet better than Ruffle at
+anything else.
+If you want to help build a player that renders Arabic
+correctly, this is the place.
 
 ## Building
 

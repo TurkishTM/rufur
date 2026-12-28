@@ -73,6 +73,9 @@ pub struct LayoutBuilder<'a, 'gc> {
     /// The growing list of layout lines to return when layout has finished.
     lines: Vec<LayoutLine<'gc>>,
 
+    /// Paint overrides within a shaped run, in logical UTF-16 order.
+    colors: Vec<(Range<usize>, swf::Color)>,
+
     /// A counter used for indexing lines.
     /// Contains the index of the line currently being laid out.
     current_line_index: usize,
@@ -130,6 +133,7 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
             max_descent: Default::default(),
             max_leading: Default::default(),
             lines: Vec::new(),
+            colors: Vec::new(),
             current_line_index: 0,
             boxes: Vec::new(),
             bounds: None,
@@ -145,8 +149,35 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
     }
 
     fn lay_out_spans(&mut self, fs: &'a FormatSpans) {
-        for (span_start, _end, span_text, span) in fs.iter_spans() {
-            self.lay_out_span(span_start, span_text, span);
+        let text = fs.displayed_text();
+        let is_rtl = |i| {
+            text.get(i)
+                .and_then(|c| char::from_u32(u32::from(c)))
+                .is_some_and(arabic_shaping::is_rtl_letter)
+        };
+        let mut spans = fs.iter_spans().peekable();
+        while let Some((start, mut end, _, span)) = spans.next() {
+            // A colour boundary inside a device-font word must not split its
+            // joining context or reverse each piece separately. Keep the
+            // original spans intact for getTextFormat and editing.
+            if self.font_type.is_device() && span.image.is_none() && !span.style.underline {
+                while let Some(&(next_start, next_end, _, next)) = spans.peek() {
+                    if end == start
+                        || next_start == next_end
+                        || !is_rtl(end - 1)
+                        || !is_rtl(next_start)
+                        || !span.same_layout(next)
+                    {
+                        break;
+                    }
+                    if span.font.color != next.font.color {
+                        self.colors.push((next_start..next_end, next.font.color));
+                    }
+                    end = next_end;
+                    spans.next();
+                }
+            }
+            self.lay_out_span(start, &text[start..end], span);
         }
     }
 
@@ -786,6 +817,7 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
             bounds: self.bounds.unwrap_or_default(),
             text_size: Size::from((text_size.width(), text_size.height())),
             lines: self.lines,
+            colors: self.colors,
         }
     }
 
@@ -839,9 +871,22 @@ pub struct Layout<'gc> {
     text_size: Size<Twips>,
 
     lines: Vec<LayoutLine<'gc>>,
+    #[collect(require_static)]
+    colors: Vec<(Range<usize>, swf::Color)>,
 }
 
 impl<'gc> Layout<'gc> {
+    /// Glyphs arrive in visual order. Their offsets still index the logical text.
+    pub fn color_override(&self, pos: usize) -> Option<swf::Color> {
+        let index = self.colors.partition_point(|(range, _)| range.end <= pos);
+        let (range, color) = self.colors.get(index)?;
+        // TextFormat.color stores RGB only. Use the same opaque alpha as
+        // EvalParameters::from_span, even when ActionScript passed 0x00RRGGBB.
+        range
+            .contains(&pos)
+            .then(|| swf::Color::from_rgb(color.to_rgb(), 0xFF))
+    }
+
     /// Bounds of this layout, i.e. a union of bounds of all layout boxes.
     pub fn bounds(&self) -> BoxBounds<Twips> {
         self.bounds
@@ -1843,6 +1888,7 @@ mod caret_tests {
 }
 #[cfg(test)]
 mod shaped_walk_tests {
+    use super::Layout;
     use crate::font::EvalParameters;
     use crate::font::{Font, FontLike, FontType};
     use crate::string::WStr;
@@ -1872,6 +1918,25 @@ mod shaped_walk_tests {
                 .collect(),
             flags: swf::FontFlag::empty(),
         }
+    }
+
+    #[test]
+    fn span_colors_are_opaque_and_follow_logical_offsets() {
+        let red = swf::Color::from_rgb(0xCC4400, 0);
+        let layout = Layout {
+            colors: vec![(1..2, red), (3..5, swf::Color::BLACK)],
+            ..Layout::default()
+        };
+        // A right-to-left walk visits the logical end first.
+        assert_eq!(layout.color_override(5), None);
+        assert_eq!(layout.color_override(4), Some(swf::Color::BLACK));
+        assert_eq!(layout.color_override(3), Some(swf::Color::BLACK));
+        assert_eq!(layout.color_override(2), None);
+        assert_eq!(
+            layout.color_override(1),
+            Some(swf::Color::from_rgb(0xCC4400, 255))
+        );
+        assert_eq!(layout.color_override(0), None);
     }
 
     fn renderer() -> NullRenderer {

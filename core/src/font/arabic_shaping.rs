@@ -405,7 +405,7 @@ fn is_presentation_form(c: u32) -> bool {
 }
 
 /// Whether the character is a strong right-to-left letter (Arabic letters, Hebrew letters).
-pub(super) fn is_rtl_letter(c: char) -> bool {
+pub(crate) fn is_rtl_letter(c: char) -> bool {
     let c = c as u32;
     match c {
         0x0660..=0x0669 | 0x06F0..=0x06F9 | 0x060C | 0x066A..=0x066C => false,
