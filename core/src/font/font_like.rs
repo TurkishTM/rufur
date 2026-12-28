@@ -49,12 +49,51 @@ impl EvalParameters {
 pub struct GlyphResolution<'a, 'gc> {
     pub glyph: GlyphRef<'a>,
     pub font: Font<'gc>,
+    pub glyph_id: Option<ttf_parser::GlyphId>,
+    pub resolved_character: Option<char>,
 }
 
 impl<'a, 'gc> GlyphResolution<'a, 'gc> {
     pub fn new(glyph: GlyphRef<'a>, font: Font<'gc>) -> Self {
-        Self { glyph, font }
+        Self {
+            glyph,
+            font,
+            glyph_id: None,
+            resolved_character: None,
+        }
     }
+
+    pub(crate) fn with_identity(
+        glyph: GlyphRef<'a>,
+        font: Font<'gc>,
+        resolved_character: char,
+        glyph_id: Option<ttf_parser::GlyphId>,
+    ) -> Self {
+        Self {
+            glyph,
+            font,
+            glyph_id,
+            resolved_character: Some(resolved_character),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct GlyphIdentity<'gc> {
+    pub font: Font<'gc>,
+    pub glyph_id: Option<ttf_parser::GlyphId>,
+    pub resolved_character: char,
+}
+
+pub struct GlyphEvaluation<'a, 'gc> {
+    pub position: usize,
+    pub original_character: char,
+    pub mark_base_position: Option<usize>,
+    pub transform: &'a Transform,
+    pub glyph: GlyphRef<'a>,
+    pub identity: Option<GlyphIdentity<'gc>>,
+    pub advance: Twips,
+    pub x: Twips,
 }
 
 pub trait FontLike<'gc> {
@@ -93,9 +132,17 @@ pub trait FontLike<'gc> {
         &self,
         text: &WStr, // TODO: take an `IntoIterator<Item=char>`, to not depend on string representation?
         params: EvalParameters,
-        glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
+        mut glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
     ) {
-        self.evaluate_with(text, params, true, glyph_func)
+        self.evaluate_with_metadata(text, params, true, |evaluation| {
+            glyph_func(
+                evaluation.position,
+                evaluation.transform,
+                evaluation.glyph,
+                evaluation.advance,
+                evaluation.x,
+            )
+        })
     }
 
     /// The body of [`Self::evaluate`].
@@ -108,6 +155,26 @@ pub trait FontLike<'gc> {
         params: EvalParameters,
         shape: bool,
         mut glyph_func: impl FnMut(usize, &Transform, GlyphRef, Twips, Twips),
+    ) {
+        self.evaluate_with_metadata(text, params, shape, |evaluation| {
+            glyph_func(
+                evaluation.position,
+                evaluation.transform,
+                evaluation.glyph,
+                evaluation.advance,
+                evaluation.x,
+            )
+        });
+    }
+
+    /// Evaluate text while retaining each glyph's identity and logical cluster metadata.
+    #[doc(hidden)]
+    fn evaluate_with_metadata(
+        &self,
+        text: &WStr,
+        params: EvalParameters,
+        shape: bool,
+        mut glyph_func: impl FnMut(GlyphEvaluation<'_, 'gc>),
     ) {
         let mut transform: Transform = Default::default();
         transform.color_transform.set_mult_color(params.color);
@@ -127,63 +194,86 @@ pub trait FontLike<'gc> {
         //  - `absorbed` marks a character that takes no space and draws nothing: either one merged
         //    into its neighbour (lam-alef ligature) or one of the six control characters the
         //    shaping pass already drops (U+200B, U+200C, U+200D, U+200E, U+200F, U+FEFF).
-        let mut step =
-            |pos: usize, c: char, original: char, next_char: Option<char>, absorbed: bool| {
-                let resolution = if absorbed {
-                    None
-                } else {
-                    self.resolve_glyph(c)
-                        .or_else(|| self.resolve_glyph(original))
-                };
-                if let Some(resolution) = resolution {
-                    let glyph = resolution.glyph;
-                    let scale = params.height.get() as f32 / resolution.font.scale();
-                    let mut advance = glyph.advance();
-                    if kerning_enabled {
-                        let kerning = next_char
-                            .map(|ch| self.get_kerning_offset(c, ch))
-                            .unwrap_or_default();
-                        advance += kerning;
-                    }
-                    let twips_advance = if self.font_type() == FontType::Device {
-                        let unspaced_advance =
-                            round_to_pixel(Twips::new((advance.get() as f32 * scale) as i32));
-                        let spaced_advance =
-                            unspaced_advance + params.letter_spacing.round_to_pixel_ties_even();
-                        if spaced_advance > Twips::ZERO {
-                            spaced_advance
-                        } else {
-                            unspaced_advance
-                        }
-                    } else {
-                        Twips::new((advance.get() as f32 * scale) as i32) + params.letter_spacing
-                    };
-
-                    transform.matrix.a = scale;
-                    transform.matrix.d = scale;
-                    transform.matrix.ty = if glyph.rendered_at_baseline() {
-                        baseline
-                    } else {
-                        Twips::ZERO
-                    };
-
-                    glyph_func(pos, &transform, glyph, twips_advance, x);
-
-                    // Step horizontally.
-                    transform.matrix.tx += twips_advance;
-                    x += twips_advance;
-                } else {
-                    // No glyph, zero advance.  This makes it possible to use this method for purposes
-                    // other than rendering the font, e.g. measurement, iterating over characters.
-                    glyph_func(
-                        pos,
-                        &transform,
-                        Glyph::empty(original).as_ref(),
-                        Twips::ZERO,
-                        x,
-                    );
-                }
+        let mut step = |pos: usize,
+                        c: char,
+                        original: char,
+                        next_char: Option<char>,
+                        absorbed: bool,
+                        mark_base_position: Option<usize>| {
+            let resolution = if absorbed {
+                None
+            } else if let Some(resolution) = self.resolve_glyph(c) {
+                Some((resolution, c))
+            } else {
+                self.resolve_glyph(original)
+                    .map(|resolution| (resolution, original))
             };
+            if let Some((resolution, resolved_character)) = resolution {
+                let glyph = resolution.glyph;
+                let identity = Some(GlyphIdentity {
+                    font: resolution.font,
+                    glyph_id: resolution.glyph_id,
+                    resolved_character,
+                });
+                let scale = params.height.get() as f32 / resolution.font.scale();
+                let mut advance = glyph.advance();
+                if kerning_enabled {
+                    let kerning = next_char
+                        .map(|ch| self.get_kerning_offset(c, ch))
+                        .unwrap_or_default();
+                    advance += kerning;
+                }
+                let twips_advance = if self.font_type() == FontType::Device {
+                    let unspaced_advance =
+                        round_to_pixel(Twips::new((advance.get() as f32 * scale) as i32));
+                    let spaced_advance =
+                        unspaced_advance + params.letter_spacing.round_to_pixel_ties_even();
+                    if spaced_advance > Twips::ZERO {
+                        spaced_advance
+                    } else {
+                        unspaced_advance
+                    }
+                } else {
+                    Twips::new((advance.get() as f32 * scale) as i32) + params.letter_spacing
+                };
+
+                transform.matrix.a = scale;
+                transform.matrix.d = scale;
+                transform.matrix.ty = if glyph.rendered_at_baseline() {
+                    baseline
+                } else {
+                    Twips::ZERO
+                };
+
+                glyph_func(GlyphEvaluation {
+                    position: pos,
+                    original_character: original,
+                    mark_base_position,
+                    transform: &transform,
+                    glyph,
+                    identity,
+                    advance: twips_advance,
+                    x,
+                });
+
+                // Step horizontally.
+                transform.matrix.tx += twips_advance;
+                x += twips_advance;
+            } else {
+                // No glyph, zero advance.  This makes it possible to use this method for purposes
+                // other than rendering the font, e.g. measurement, iterating over characters.
+                glyph_func(GlyphEvaluation {
+                    position: pos,
+                    original_character: original,
+                    mark_base_position,
+                    transform: &transform,
+                    glyph: Glyph::empty(original).as_ref(),
+                    identity: None,
+                    advance: Twips::ZERO,
+                    x,
+                });
+            }
+        };
 
         // TODO [KJ] I'm not sure whether we should iterate over characters here or over code units.
         //   I suspect Flash Player does not support full UTF-16 when displaying and laying out text.
@@ -207,8 +297,15 @@ pub trait FontLike<'gc> {
                     let (pos, original) = logical[i];
                     let next_char = order.get(k + 1).and_then(|&j| display.glyph_chars[j]);
                     match display.glyph_chars[i] {
-                        Some(c) => step(pos, c, original, next_char, false),
-                        None => step(pos, original, original, None, true),
+                        Some(c) => step(
+                            pos,
+                            c,
+                            original,
+                            next_char,
+                            false,
+                            display.mark_base[i].map(|base| logical[base].0),
+                        ),
+                        None => step(pos, original, original, None, true, None),
                     }
                 }
                 return;
@@ -224,6 +321,7 @@ pub trait FontLike<'gc> {
                 c,
                 next_char,
                 arabic_shaping::is_dropped_formatting_control(c as u32),
+                None,
             );
         }
     }
@@ -247,7 +345,7 @@ fn round_to_pixel(t: Twips) -> Twips {
 #[cfg(test)]
 mod tests {
     use super::{EvalParameters, FontLike};
-    use crate::font::{Font, FontType};
+    use crate::font::{Font, FontDescriptor, FontFileData, FontSet, FontType};
     use crate::string::WStr;
     use gc_arena::{Arena, Mutation, Static};
     use ruffle_render::backend::ViewportDimensions;
@@ -304,6 +402,147 @@ mod tests {
             swf::UTF_8,
             font_type,
         )
+    }
+
+    fn ttf_font<'gc>(gc_context: &Mutation<'gc>) -> Font<'gc> {
+        const FONT_DATA: &[u8] = include_bytes!(
+            "../../../tests/tests/swfs/fonts/device_font_arabic_shaping/TestArabic.ttf"
+        );
+        Font::from_font_file(
+            gc_context,
+            FontDescriptor::from_parts("TestArabic", false, false),
+            FontFileData::new(FONT_DATA),
+            0,
+            FontType::Device,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn ttf_glyph_resolution_retains_its_face_glyph_id() {
+        const FONT_DATA: &[u8] = include_bytes!(
+            "../../../tests/tests/swfs/fonts/device_font_arabic_shaping/TestArabic.ttf"
+        );
+        let expected_glyph_id = ttf_parser::Face::parse(FONT_DATA, 0)
+            .unwrap()
+            .glyph_index('A')
+            .unwrap();
+
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let font = ttf_font(gc_context);
+            let resolution = font.resolve_glyph('A').unwrap();
+
+            assert_eq!(resolution.glyph_id, Some(expected_glyph_id));
+            assert_eq!(resolution.resolved_character, Some('A'));
+            assert_eq!(resolution.font.as_ptr(), font.as_ptr());
+            Static(())
+        });
+    }
+
+    #[test]
+    fn non_ttf_glyph_resolution_has_no_glyph_id() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let mut renderer = renderer();
+            let font = embedded_font(
+                gc_context,
+                &mut renderer,
+                &[(u16::from(b'A'), 500)],
+                FontType::Device,
+            );
+            let resolution = font.resolve_glyph('A').unwrap();
+
+            assert_eq!(resolution.glyph_id, None);
+            assert_eq!(resolution.resolved_character, Some('A'));
+            Static(())
+        });
+    }
+
+    #[test]
+    fn fallback_resolution_keeps_the_font_that_supplied_the_glyph() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let mut renderer = renderer();
+            let main_font = embedded_font(
+                gc_context,
+                &mut renderer,
+                &[(u16::from(b'Z'), 500)],
+                FontType::Device,
+            );
+            let fallback_font = ttf_font(gc_context);
+            let fonts = [main_font, fallback_font];
+            let font_set = FontSet::from_fonts(gc_context, &fonts).unwrap();
+            let resolution = font_set.resolve_glyph('A').unwrap();
+
+            assert_eq!(resolution.font.as_ptr(), fallback_font.as_ptr());
+            assert!(resolution.glyph_id.is_some());
+            assert_eq!(resolution.resolved_character, Some('A'));
+            Static(())
+        });
+    }
+
+    #[test]
+    fn glyph_ids_from_distinct_font_instances_remain_font_scoped() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let first_font = ttf_font(gc_context);
+            let second_font = ttf_font(gc_context);
+            let first = first_font.resolve_glyph('A').unwrap();
+            let second = second_font.resolve_glyph('A').unwrap();
+
+            assert_eq!(first.glyph_id, second.glyph_id);
+            assert_ne!(first.font.as_ptr(), second.font.as_ptr());
+            Static(())
+        });
+    }
+
+    #[test]
+    fn evaluation_reports_the_character_that_actually_resolved() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let mut renderer = renderer();
+            let original_only_font = embedded_font(
+                gc_context,
+                &mut renderer,
+                &[(0x0628, 500)],
+                FontType::Device,
+            );
+            let original_text = WStr::from_units(&[0x0628u16]);
+            let mut original_identity = None;
+            original_only_font.evaluate_with_metadata(
+                original_text,
+                params(),
+                true,
+                |evaluation| {
+                    original_identity = evaluation.identity.map(|identity| {
+                        (evaluation.original_character, identity.resolved_character)
+                    });
+                },
+            );
+            assert_eq!(original_identity, Some(('\u{0628}', '\u{0628}')));
+
+            let ttf_font = ttf_font(gc_context);
+            let mut shaped_identity = None;
+            ttf_font.evaluate_with_metadata(original_text, params(), true, |evaluation| {
+                shaped_identity = evaluation
+                    .identity
+                    .map(|identity| (evaluation.original_character, identity.resolved_character));
+            });
+            assert_eq!(shaped_identity, Some(('\u{0628}', '\u{fe8f}')));
+            Static(())
+        });
+    }
+
+    #[test]
+    fn evaluation_keeps_mark_base_positions_logical_in_rtl_order() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let font = ttf_font(gc_context);
+            let text = WStr::from_units(&[0x0628u16, 0x064E, 0x064F]);
+            let mut visits = Vec::new();
+
+            font.evaluate_with_metadata(text, params(), true, |evaluation| {
+                visits.push((evaluation.position, evaluation.mark_base_position));
+            });
+
+            assert_eq!(visits, vec![(2, Some(0)), (1, Some(0)), (0, None)]);
+            Static(())
+        });
     }
 
     #[test]
