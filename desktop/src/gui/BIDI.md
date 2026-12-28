@@ -30,6 +30,12 @@ the marks were emitted in mirrored order on purpose, on the belief that epaint
 would reorder and mirror them back; it does neither, so that emission drew the
 pair backwards.
 
+Inside a group, a pair that shares a token with a word keeps its own
+delimiters: `نص (a(b)) آخر` and `نص (a (b)) آخر` both draw as
+`آخر ((b) a) نص`, deeper nesting included, and a path or URL inside a group
+stays intact. A top-level token is never split, so a pair written against a
+word outside a group, as in `foo(bar)`, stays part of that word.
+
 A mark with no partner is the one thing here that is mirrored rather than
 ordered. UAX #9 L4 draws a character as its mirror image when its resolved
 direction is right to left, and a lone mark has no position to carry that job,
@@ -65,9 +71,6 @@ None of these is fixed, and nothing above should be read as saying otherwise.
   `][GPU مرتفع`. Round brackets and guillemets are paired and keep their
   logical sides; these two are not paired at all, and a lone one is not
   mirrored either, since this ordering does not pair them.
-- Nested groups keep their own delimiters even when a word touches a pair.
-  Both `نص (a(b)) آخر` and `نص (a (b)) آخر` draw as `آخر ((b) a) نص`.
-  Paths and URLs stay intact inside a group.
 - `visual_order` no longer takes the locale, and the job-level fix below needs
   it again: a job's base direction comes from the locale the job is drawn in,
   not from the content of the string. The parameter was removed because
