@@ -711,10 +711,6 @@ mod rtl_text_tests {
     //
     // None of them describes a mechanism that no longer exists: the ordering
     // emits no isolate markers at all, and the first test here keeps that true.
-    // The nested-bracket test below is the one exception to "none of these is
-    // ignored", and it is ignored rather than asserting the wrong output: it
-    // states the string the line has to draw, and it will start passing the day
-    // `parse_atoms` learns to see an inner pair inside a token.
 
     #[test]
     fn no_isolate_markers_reach_the_renderer() {
