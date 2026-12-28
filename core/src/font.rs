@@ -12,7 +12,7 @@ mod text_render_settings;
 pub use atlas::{FontAtlas, FontAtlasGlyph, FontAtlases};
 pub use font_descriptor::FontDescriptor;
 pub use font_face::{FontFace, FontFileData};
-pub use font_like::{EvalParameters, FontLike, GlyphResolution};
+pub use font_like::{EvalParameters, FontLike, GlyphEvaluation, GlyphIdentity, GlyphResolution};
 pub use font_renderer::FontRenderer;
 pub use font_renderer::FontRendererGlyphSource;
 pub use font_set::FontSet;
@@ -170,6 +170,20 @@ impl GlyphSource {
                 glyph_source.get_by_code_point(code_point)
             }
             GlyphSource::Empty => None,
+        }
+    }
+
+    pub fn get_by_code_point_with_id(
+        &self,
+        code_point: char,
+    ) -> Option<(GlyphRef<'_>, Option<ttf_parser::GlyphId>)> {
+        match self {
+            GlyphSource::FontFace { face, .. } => face
+                .get_glyph_with_id(code_point)
+                .map(|(glyph_id, glyph)| (GlyphRef::Direct(glyph), Some(glyph_id))),
+            _ => self
+                .get_by_code_point(code_point)
+                .map(|glyph| (glyph, None)),
         }
     }
 
@@ -610,6 +624,11 @@ impl<'gc> Font<'gc> {
         self.0.glyphs.get_by_code_point(c)
     }
 
+    pub(crate) fn resolve_glyph_for_char(&self, c: char) -> Option<GlyphResolution<'_, 'gc>> {
+        let (glyph, glyph_id) = self.0.glyphs.get_by_code_point_with_id(c)?;
+        Some(GlyphResolution::with_identity(glyph, *self, c, glyph_id))
+    }
+
     /// Determine if this font contains all the glyphs within a given string.
     pub fn has_glyphs_for_str(self, target_str: &WStr) -> bool {
         for character in target_str.chars() {
@@ -641,8 +660,7 @@ impl<'gc> Font<'gc> {
 
 impl<'gc> FontLike<'gc> for Font<'gc> {
     fn resolve_glyph(&self, c: char) -> Option<GlyphResolution<'_, 'gc>> {
-        self.get_glyph_for_char(c)
-            .map(|glyph| GlyphResolution::new(glyph, *self))
+        self.resolve_glyph_for_char(c)
     }
 
     fn has_kerning_info(&self) -> bool {

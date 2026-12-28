@@ -148,35 +148,40 @@ impl FontFace {
     }
 
     pub fn get_glyph(&self, character: char) -> Option<&Glyph> {
+        self.get_glyph_with_id(character).map(|(_, glyph)| glyph)
+    }
+
+    pub(crate) fn get_glyph_with_id(
+        &self,
+        character: char,
+    ) -> Option<(ttf_parser::GlyphId, &Glyph)> {
         let face = ttf_parser::Face::parse(&self.data, self.font_index)
             .expect("Font was already checked to be valid");
-        if let Some(glyph_id) = face.glyph_index(character) {
-            return self.glyphs[glyph_id.0 as usize]
-                .get_or_init(|| {
-                    let mut drawing = Drawing::new();
-                    // TTF uses NonZero
-                    drawing.new_fill(
-                        Some(FillStyle::Color(Color::WHITE)),
-                        Some(FillRule::NonZero),
-                    );
-                    if face
-                        .outline_glyph(glyph_id, &mut GlyphToDrawing(&mut drawing))
-                        .is_some()
-                    {
-                        let advance = face.glyph_hor_advance(glyph_id).map_or_else(
-                            || drawing.self_bounds(true).width(),
-                            |a| Twips::new(a as i32),
-                        );
-                        Some(Glyph::from_drawing(character, advance, drawing))
-                    } else {
-                        let advance = Twips::new(face.glyph_hor_advance(glyph_id)? as i32);
-                        // If we have advance, then this is either an image, SVG or simply missing (ie whitespace)
-                        Some(Glyph::whitespace(character, advance))
-                    }
-                })
-                .as_ref();
-        }
-        None
+        let glyph_id = face.glyph_index(character)?;
+        let glyph = self.glyphs.get(glyph_id.0 as usize)?.get_or_init(|| {
+            let mut drawing = Drawing::new();
+            // TTF uses NonZero
+            drawing.new_fill(
+                Some(FillStyle::Color(Color::WHITE)),
+                Some(FillRule::NonZero),
+            );
+            if face
+                .outline_glyph(glyph_id, &mut GlyphToDrawing(&mut drawing))
+                .is_some()
+            {
+                let advance = face.glyph_hor_advance(glyph_id).map_or_else(
+                    || drawing.self_bounds(true).width(),
+                    |a| Twips::new(a as i32),
+                );
+                Some(Glyph::from_drawing(character, advance, drawing))
+            } else {
+                let advance = Twips::new(face.glyph_hor_advance(glyph_id)? as i32);
+                // If we have advance, then this is either an image, SVG or simply missing (ie whitespace)
+                Some(Glyph::whitespace(character, advance))
+            }
+        });
+
+        glyph.as_ref().map(|glyph| (glyph_id, glyph))
     }
 
     pub fn has_kerning_info(&self) -> bool {

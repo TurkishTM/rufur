@@ -61,13 +61,13 @@ impl<'gc> FontSet<'gc> {
 
 impl<'gc> FontLike<'gc> for FontSet<'gc> {
     fn resolve_glyph(&self, c: char) -> Option<GlyphResolution<'_, 'gc>> {
-        if let Some(glyph) = self.0.main_font.get_glyph_for_char(c) {
-            return Some(GlyphResolution::new(glyph, self.0.main_font));
+        if let Some(resolution) = self.0.main_font.resolve_glyph_for_char(c) {
+            return Some(resolution);
         }
 
         for fallback_font in &self.0.fallback_fonts {
-            if let Some(glyph) = fallback_font.get_glyph_for_char(c) {
-                return Some(GlyphResolution::new(glyph, *fallback_font));
+            if let Some(resolution) = fallback_font.resolve_glyph_for_char(c) {
+                return Some(resolution);
             }
         }
 

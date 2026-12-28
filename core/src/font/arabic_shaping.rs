@@ -44,6 +44,37 @@ pub(crate) fn is_dropped_formatting_control(c: u32) -> bool {
     matches!(c, ZWSP | ZWNJ | ZWJ | BOM | LRM | RLM)
 }
 
+/// Whether a character is a Unicode control (Cc) or format character (Cf).
+/// The Cf ranges are verified against UnicodeData.txt, Unicode 18.0.0:
+/// <https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt>.
+fn is_control_or_format_character(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c as u32,
+            0x00AD
+                | 0x0600..=0x0605
+                | 0x061C
+                | 0x06DD
+                | 0x070F
+                | 0x0890..=0x0891
+                | 0x08E2
+                | 0x180E
+                | 0x200B..=0x200F
+                | 0x202A..=0x202E
+                | 0x2060..=0x2064
+                | 0x2066..=0x206F
+                | 0xFEFF
+                | 0xFFF9..=0xFFFB
+                | 0x110BD
+                | 0x110CD
+                | 0x13430..=0x1343F
+                | 0x1BCA0..=0x1BCA3
+                | 0x1D173..=0x1D17A
+                | 0xE0001
+                | 0xE0020..=0xE007F
+        )
+}
+
 /// Joining type of every Arabic letter in the ranges this module treats as right-to-left, from
 /// `ArabicShaping-18.0.0.txt` (Unicode 18.0). Join-causing letters (tatweel) are listed as dual:
 /// they join on both sides and simply have no form of their own.
@@ -360,12 +391,16 @@ pub struct DisplayText {
     pub visual_order: Vec<usize>,
     /// The bidi level of each logical position. An odd level is drawn right to left.
     pub levels: Vec<u8>,
+    /// The logical base position for each combining mark, if it belongs to a base cluster.
+    pub mark_base: Vec<Option<usize>>,
 }
 
 /// A base character with the combining marks that follow it, as logical positions.
 struct Cluster {
     /// Logical positions, base first.
     idx: Vec<usize>,
+    /// The logical base, absent for leading marks and formatting controls.
+    base: Option<usize>,
     /// For a lam-alef ligature: the alef's logical position.
     ligature_alef: Option<usize>,
 }
@@ -576,11 +611,13 @@ fn clusters(text: &[char], start: usize, end: usize) -> Vec<Cluster> {
     let mut clusters: Vec<Cluster> = Vec::new();
     for (i, &ch) in text[start..end].iter().enumerate() {
         let i = start + i;
-        if is_mark(ch as u32) && !clusters.is_empty() {
+        let is_mark = is_mark(ch as u32);
+        if is_mark && !clusters.is_empty() {
             clusters.last_mut().unwrap().idx.push(i);
         } else {
             clusters.push(Cluster {
                 idx: vec![i],
+                base: (!is_mark && !is_control_or_format_character(ch)).then_some(i),
                 ligature_alef: None,
             });
         }
@@ -920,6 +957,7 @@ pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
     let mut glyph_chars: Vec<Option<char>> = text.iter().map(|&c| Some(c)).collect();
     let mut visual_order = Vec::with_capacity(text.len());
     let mut char_levels = vec![0u8; text.len()];
+    let mut mark_base = vec![None; text.len()];
     // Paragraphs are separated by line breaks and ordered independently.
     let mut start = 0;
     while start <= text.len() {
@@ -934,6 +972,13 @@ pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
             for &index in &cluster.idx {
                 char_levels[index] = levels[k];
             }
+            if let Some(base) = cluster.base {
+                for &index in cluster.idx.iter().skip(1) {
+                    if is_mark(text[index] as u32) {
+                        mark_base[index] = Some(base);
+                    }
+                }
+            }
         }
         visual_order.extend(draw_order(text, &clusters, &levels, &mut glyph_chars));
         if end < text.len() {
@@ -945,6 +990,7 @@ pub fn shape_for_display(text: &[char]) -> Option<DisplayText> {
         glyph_chars,
         visual_order,
         levels: char_levels,
+        mark_base,
     })
 }
 
@@ -1112,6 +1158,93 @@ mod tests {
         let chars: Vec<char> = "\u{633}\u{644}\u{627}\u{645}".chars().collect();
         let display = shape_for_display(&chars).unwrap();
         assert_eq!(display.glyph_chars[2], None);
+    }
+
+    #[test]
+    fn a_mark_keeps_its_logical_base_after_visual_reordering() {
+        let chars: Vec<char> = "\u{628}\u{64e}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(display.visual_order, vec![1, 0]);
+        assert_eq!(display.glyph_chars, vec![Some('\u{fe8f}'), Some('\u{64e}')]);
+        assert_eq!(display.mark_base, vec![None, Some(0)]);
+    }
+
+    #[test]
+    fn multiple_marks_keep_the_same_logical_base() {
+        let chars: Vec<char> = "\u{628}\u{64e}\u{64f}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(display.visual_order, vec![2, 1, 0]);
+        assert_eq!(display.mark_base, vec![None, Some(0), Some(0)]);
+    }
+
+    #[test]
+    fn marks_without_an_arabic_base_keep_no_base_association() {
+        let chars: Vec<char> = "\u{64e}\u{628}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(display.mark_base, vec![None, None]);
+    }
+
+    #[test]
+    fn consecutive_leading_marks_do_not_invent_a_base() {
+        let chars: Vec<char> = "\u{64e}\u{64f}\u{628}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(display.mark_base, vec![None, None, None]);
+    }
+
+    #[test]
+    fn a_mark_after_a_formatting_control_has_no_base_association() {
+        let chars: Vec<char> = "\u{628}\u{200c}\u{64e}\u{628}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(display.mark_base, vec![None, None, None, None]);
+    }
+
+    fn assert_control_does_not_become_mark_base(control: char) {
+        let chars = [control, '\u{64e}', '\u{628}'];
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(
+            display.mark_base,
+            vec![None, None, None],
+            "U+{:04X} must not be a mark base",
+            control as u32
+        );
+    }
+
+    #[test]
+    fn arabic_letter_mark_is_not_a_mark_base() {
+        assert_control_does_not_become_mark_base('\u{061c}');
+    }
+
+    #[test]
+    fn bidi_embedding_controls_are_not_mark_bases() {
+        for control in ['\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}'] {
+            assert_control_does_not_become_mark_base(control);
+        }
+    }
+
+    #[test]
+    fn bidi_isolate_controls_are_not_mark_bases() {
+        for control in ['\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'] {
+            assert_control_does_not_become_mark_base(control);
+        }
+    }
+
+    #[test]
+    fn unicode_control_characters_are_not_mark_bases() {
+        assert_control_does_not_become_mark_base('\u{0001}');
+    }
+
+    #[test]
+    fn characters_outside_mark_clusters_have_no_base_metadata() {
+        let chars: Vec<char> = "a \u{628}\u{64e}b".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(display.mark_base, vec![None, None, None, Some(2), None]);
     }
 
     #[test]
