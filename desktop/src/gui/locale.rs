@@ -107,6 +107,48 @@ fn split_trailing_punctuation(token: &str) -> (&str, &str) {
     (&token[split..], &token[..split])
 }
 
+/// Inside a group, a nested pair can touch a word on either side. Give the
+/// parser the same boundaries as in the spaced form, without splitting paths
+/// or changing ordinary top-level tokens such as function names.
+fn group_tokens<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
+    let mut parts = Vec::with_capacity(tokens.len());
+    // Match across words, so a group like a(b c) is still one pair. If the
+    // marks are unbalanced, keep the original word boundaries throughout.
+    let mut expected = Vec::new();
+    for &token in tokens {
+        if token.contains(['/', '\\']) {
+            parts.push(token);
+            continue;
+        }
+        let mut start = 0;
+        for (i, c) in token.char_indices() {
+            let end = if let Some(close) = closing_bracket(c) {
+                expected.push(close);
+                i
+            } else if mirrored_mark(c).is_some() {
+                if expected.pop() != Some(c) {
+                    return tokens.to_vec();
+                }
+                i + c.len_utf8()
+            } else {
+                continue;
+            };
+            if start < end {
+                parts.push(&token[start..end]);
+                start = end;
+            }
+        }
+        if start < token.len() {
+            parts.push(&token[start..]);
+        }
+    }
+    if expected.is_empty() {
+        parts
+    } else {
+        tokens.to_vec()
+    }
+}
+
 /// Parse tokens into atoms, treating a bracketed group as one atom and nesting
 /// as deep as the brackets go.
 fn parse_atoms<'a>(tokens: &[&'a str]) -> Vec<Atom<'a>> {
@@ -145,7 +187,7 @@ fn parse_atoms<'a>(tokens: &[&'a str]) -> Vec<Atom<'a>> {
                 // word, and keeping it would put a separator just inside the
                 // pair, which is the one place nothing may be inserted.
                 inner.retain(|token| !token.is_empty());
-                atoms.push(Atom::Group(open, parse_atoms(&inner)));
+                atoms.push(Atom::Group(open, parse_atoms(&group_tokens(&inner))));
                 index = end + 1;
                 continue;
             }
@@ -248,10 +290,13 @@ fn mirror_lone_marks(line: &str) -> Cow<'_, str> {
     for (position, &(_, character)) in chars.iter().enumerate() {
         if let Some(close) = closing_bracket(character) {
             open.push((close, position));
-        } else if let Some(&(expected, opening)) = open.last()
-            && expected == character
+        } else if mirrored_mark(character).is_some()
+            && let Some(index) = open.iter().rposition(|&(close, _)| close == character)
         {
-            open.pop();
+            // An unmatched inner opener must not hide the outer pair, e.g.
+            // the guillemets around «a)b(c». Leave skipped marks unpaired.
+            let opening = open[index].1;
+            open.truncate(index);
             paired[opening] = true;
             paired[position] = true;
         }
@@ -687,25 +732,27 @@ mod rtl_text_tests {
         }
     }
 
-    /// The one shape that is still wrong, and the work order for fixing it.
-    ///
-    /// What breaks is a nested pair that shares a token with its neighbour,
-    /// because `parse_atoms` only looks at the start of a token for an opening
-    /// bracket and never sees the inner pair. It draws `آخر ()a(b) نص` today.
-    ///
-    /// The assertions below state what the line has to draw, taken from the
-    /// spaced form of the same line, which is already right:
-    /// `nested_groups_keep_their_sides_at_two_and_three_levels` above holds
-    /// that at two and three levels. The test is ignored rather than asserting
-    /// the wrong output, so it starts passing when the parser is fixed instead
-    /// of having to be edited to notice.
     #[test]
-    #[ignore = "known gap: parse_atoms does not see an inner pair that shares a token, so the unspaced form does not yet match the spaced one"]
-    fn known_gap_nested_group_without_spaces() {
+    fn nested_group_without_spaces() {
         assert_eq!(draw(&ar(), "نص (a(b)) آخر"), "آخر ((b) a) نص");
         // The spaced form of the same line, which is what the unspaced form has
         // to produce.
         assert_eq!(draw(&ar(), "نص (a (b)) آخر"), "آخر ((b) a) نص");
+        assert_eq!(draw(&ar(), "نص (a(b(c))) آخر"), "آخر (((c) b) a) نص");
+        assert_eq!(draw(&ar(), "نص (a«b»c) آخر"), "آخر (c «b» a) نص");
+        assert_eq!(draw(&he(), "טקסט (a(b)(c)) סוף"), "סוף ((c) (b) a) טקסט");
+        assert_eq!(
+            draw(&ar(), "نص (/tmp/a(b).swf) آخر"),
+            "آخر (/tmp/a(b).swf) نص"
+        );
+    }
+
+    #[test]
+    fn unbalanced_inner_marks_do_not_split_a_word() {
+        assert_eq!(super::group_tokens(&["a)b("]), ["a)b("]);
+        assert_eq!(super::group_tokens(&["a(b"]), ["a(b"]);
+        assert_eq!(draw(&ar(), "نص «a)b(c» آخر"), "آخر «a)b(c» نص");
+        assert_eq!(draw(&ar(), "نص (a(b c)) آخر"), "آخر ((c b) a) نص");
     }
 
     #[test]
