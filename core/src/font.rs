@@ -6,6 +6,7 @@ mod font_like;
 mod font_renderer;
 mod font_set;
 mod glyph;
+#[cfg(test)]
 mod gpos_anchor;
 mod text_render_settings;
 

@@ -147,6 +147,12 @@ impl FontFace {
         }
     }
 
+    /// Looks up `character` in this face and returns its generated glyph.
+    ///
+    /// `None` means the character has no glyph in this TTF face, or that a resolved glyph ID
+    /// falls outside the face's glyph table. Callers should handle it as an unrenderable
+    /// character and fall back to another font or omit the glyph, rather than treating it as an
+    /// invariant failure.
     pub fn get_glyph(&self, character: char) -> Option<&Glyph> {
         self.get_glyph_with_id(character).map(|(_, glyph)| glyph)
     }

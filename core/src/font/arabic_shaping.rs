@@ -427,12 +427,15 @@ fn find_forms(c: u32) -> Option<&'static [Option<u32>; 4]> {
 }
 
 fn is_mark(c: u32) -> bool {
-    // General category Mn in the ranges above, from `UnicodeData.txt` (Unicode 18.0).
+    // General categories Mn, Mc, and Me in the shaping ranges, from `UnicodeData.txt`
+    // (Unicode 18.0). The current shaping ranges contain no Mc or Me entries.
     // `tools/arabic-shaping-tables/generate.py` prints this line; paste it in whole.
     matches!(c,
         0x0591..=0x05BD | 0x05BF | 0x05C1..=0x05C2 | 0x05C4..=0x05C5 | 0x05C7..=0x05C9
         | 0x0610..=0x061A | 0x064B..=0x065F | 0x0670 | 0x06D6..=0x06DC | 0x06DF..=0x06E4
-        | 0x06E7..=0x06E8 | 0x06EA..=0x06ED)
+        | 0x06E7..=0x06E8 | 0x06EA..=0x06ED | 0x0816..=0x0819 | 0x081B..=0x0823
+        | 0x0825..=0x0827 | 0x0829..=0x082D | 0x0859..=0x085B | 0x0897..=0x089F
+        | 0x08CA..=0x08E1 | 0x08E3..=0x08FF)
 }
 
 fn is_presentation_form(c: u32) -> bool {
@@ -1185,6 +1188,22 @@ mod tests {
         let display = shape_for_display(&chars).unwrap();
 
         assert_eq!(display.mark_base, vec![None, None]);
+    }
+
+    #[test]
+    fn unicode_combining_mark_categories_are_recognized() {
+        assert!(is_mark(0x064E), "U+064E is an Mn mark");
+        assert!(is_mark(0x08F0), "U+08F0 is an Mn mark");
+        assert!(is_mark(0x0897), "U+0897 is an Mn mark");
+        assert!(!is_mark(0x0628), "an Arabic letter is not a mark");
+    }
+
+    #[test]
+    fn quranic_open_fathatan_uses_the_actual_base() {
+        let chars: Vec<char> = "\u{628}\u{08F0}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+
+        assert_eq!(display.mark_base, vec![None, Some(0)]);
     }
 
     #[test]

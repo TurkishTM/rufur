@@ -1,3 +1,7 @@
+// Stage 1 notes: future positioning code must apply every supported lookup in the `mark`
+// feature, not assume every lookup is MarkToBase (for example, Amiri lookup 1 is Pair).
+// Mark positioning also needs buffering because RTL visual order emits marks before bases.
+
 use ttf_parser::gpos::PositioningSubtable;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -22,9 +26,14 @@ pub(crate) enum VerificationError {
     MissingGpos,
     InvalidIndex,
     Unsupported,
-    NotApplicable,
     Malformed,
     Mismatch,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum VerificationResult {
+    Verified,
+    NotApplicable,
 }
 
 pub(crate) fn verify_mark_to_base_anchor_format1(
@@ -32,7 +41,7 @@ pub(crate) fn verify_mark_to_base_anchor_format1(
     selection: MarkToBaseAnchorSelection,
     mark_anchor: AnchorCoordinates,
     base_anchor: Option<AnchorCoordinates>,
-) -> Result<(), VerificationError> {
+) -> Result<VerificationResult, VerificationError> {
     let gpos = face.tables().gpos.ok_or(VerificationError::MissingGpos)?;
     let lookup = gpos
         .lookups
@@ -63,6 +72,9 @@ pub(crate) fn verify_mark_to_base_anchor_format1(
     if selection.base_coverage_index >= subtable.anchors.rows
         || selection.mark_class >= subtable.anchors.cols
     {
+        return Err(VerificationError::InvalidIndex);
+    }
+    if selection.mark_coverage_index >= subtable.marks.len() || subtable.marks.is_empty() {
         return Err(VerificationError::InvalidIndex);
     }
     let parsed_base_anchor = subtable
@@ -106,7 +118,7 @@ fn verify_raw_anchor_pair(
     selection: MarkToBaseAnchorSelection,
     mark_anchor: AnchorCoordinates,
     base_anchor: Option<AnchorCoordinates>,
-) -> Result<(), VerificationError> {
+) -> Result<VerificationResult, VerificationError> {
     if read_u16(data, 0)? != 1 {
         return Err(VerificationError::Unsupported);
     }
@@ -168,25 +180,41 @@ fn verify_raw_anchor_pair(
         return Err(VerificationError::InvalidIndex);
     }
 
-    offset_after(data, subtable, mark_coverage_offset, 12)?;
-    offset_after(data, subtable, base_coverage_offset, 12)?;
-
     let mark_array = offset_after(data, subtable, mark_array_offset, 12)?;
     let mark_count = read_u16(data, mark_array)?;
+    verify_raw_coverage(
+        data,
+        subtable,
+        mark_coverage_offset,
+        mark_count,
+        selection.mark_coverage_index,
+        selection.mark_glyph,
+        12,
+    )?;
     if selection.mark_coverage_index >= mark_count {
         return Err(VerificationError::InvalidIndex);
     }
-    let mark_record = array_record(
-        data,
-        checked_add(mark_array, 2)?,
-        selection.mark_coverage_index,
-        4,
-    )?;
-    if read_u16(data, mark_record)? != selection.mark_class {
+    let mark_records_size = checked_mul(usize::from(mark_count), 4)?;
+    let mark_records_start = checked_add(mark_array, 2)?;
+    let mark_records_end = checked_add(mark_records_start, mark_records_size)?;
+    data.get(mark_records_start..mark_records_end)
+        .ok_or(VerificationError::Malformed)?;
+    for mark_index in 0..mark_count {
+        let mark_record = array_record(data, mark_records_start, mark_index, 4)?;
+        let mark_class = read_u16(data, mark_record)?;
+        if mark_class >= class_count {
+            return Err(VerificationError::InvalidIndex);
+        }
+    }
+    let mark_record = array_record(data, mark_records_start, selection.mark_coverage_index, 4)?;
+    let raw_mark_class = read_u16(data, mark_record)?;
+    if raw_mark_class >= class_count {
+        return Err(VerificationError::InvalidIndex);
+    }
+    if raw_mark_class != selection.mark_class {
         return Err(VerificationError::Mismatch);
     }
     let mark_anchor_offset = read_u16(data, checked_add(mark_record, 2)?)?;
-    let mark_records_size = checked_mul(usize::from(mark_count), 4)?;
     verify_raw_anchor(
         data,
         mark_array,
@@ -197,6 +225,15 @@ fn verify_raw_anchor_pair(
 
     let base_array = offset_after(data, subtable, base_array_offset, 12)?;
     let base_count = read_u16(data, base_array)?;
+    verify_raw_coverage(
+        data,
+        subtable,
+        base_coverage_offset,
+        base_count,
+        selection.base_coverage_index,
+        selection.base_glyph,
+        12,
+    )?;
     if selection.base_coverage_index >= base_count {
         return Err(VerificationError::InvalidIndex);
     }
@@ -216,19 +253,122 @@ fn verify_raw_anchor_pair(
     let base_anchor_offset = read_u16(data, base_anchor_record)?;
     if base_anchor_offset == 0 {
         return if base_anchor.is_none() {
-            Err(VerificationError::NotApplicable)
+            Ok(VerificationResult::NotApplicable)
         } else {
             Err(VerificationError::Mismatch)
         };
     }
-    let base_anchor = base_anchor.ok_or(VerificationError::Malformed)?;
-    verify_raw_anchor(
+    let raw_base_anchor = read_raw_anchor(
         data,
         base_array,
         base_anchor_offset,
         checked_add(2, base_records_size)?,
-        base_anchor,
-    )
+    )?;
+    match base_anchor {
+        Some(base_anchor) if raw_base_anchor == base_anchor => {}
+        Some(_) => return Err(VerificationError::Mismatch),
+        None => return Err(VerificationError::Mismatch),
+    }
+    Ok(VerificationResult::Verified)
+}
+
+fn verify_raw_coverage(
+    data: &[u8],
+    subtable: usize,
+    relative_offset: u16,
+    expected_count: u16,
+    coverage_index: u16,
+    expected_glyph: ttf_parser::GlyphId,
+    minimum_offset: usize,
+) -> Result<(), VerificationError> {
+    let coverage = offset_after(data, subtable, relative_offset, minimum_offset)?;
+    match read_u16(data, coverage)? {
+        1 => {
+            let glyph_count = read_u16(data, checked_add(coverage, 2)?)?;
+            if glyph_count != expected_count {
+                return Err(VerificationError::Malformed);
+            }
+            if coverage_index >= glyph_count {
+                return Err(VerificationError::InvalidIndex);
+            }
+            let glyphs_start = checked_add(coverage, 4)?;
+            let glyphs_size = checked_mul(usize::from(glyph_count), 2)?;
+            let glyphs_end = checked_add(glyphs_start, glyphs_size)?;
+            data.get(glyphs_start..glyphs_end)
+                .ok_or(VerificationError::Malformed)?;
+            let mut previous_glyph = None;
+            for glyph_index in 0..glyph_count {
+                let glyph_record = array_record(data, glyphs_start, glyph_index, 2)?;
+                let glyph = ttf_parser::GlyphId(read_u16(data, glyph_record)?);
+                if let Some(previous_glyph) = previous_glyph
+                    && glyph.0 <= previous_glyph
+                {
+                    return Err(VerificationError::Malformed);
+                }
+                previous_glyph = Some(glyph.0);
+            }
+            let glyph_record = array_record(data, glyphs_start, coverage_index, 2)?;
+            let glyph = ttf_parser::GlyphId(read_u16(data, glyph_record)?);
+            if glyph != expected_glyph {
+                return Err(VerificationError::Mismatch);
+            }
+        }
+        2 => {
+            let range_count = read_u16(data, checked_add(coverage, 2)?)?;
+            let ranges_start = checked_add(coverage, 4)?;
+            let ranges_size = checked_mul(usize::from(range_count), 6)?;
+            let ranges_end = checked_add(ranges_start, ranges_size)?;
+            data.get(ranges_start..ranges_end)
+                .ok_or(VerificationError::Malformed)?;
+
+            let mut coverage_count = 0u32;
+            let mut coverage_cursor = 0u16;
+            let mut previous_end = None;
+            let mut selected_glyph = None;
+            for range_index in 0..range_count {
+                let range = array_record(data, ranges_start, range_index, 6)?;
+                let start = read_u16(data, range)?;
+                let end = read_u16(data, checked_add(range, 2)?)?;
+                let start_coverage_index = read_u16(data, checked_add(range, 4)?)?;
+                if start > end || start_coverage_index != coverage_cursor {
+                    return Err(VerificationError::Malformed);
+                }
+                if let Some(previous_end) = previous_end
+                    && start <= previous_end
+                {
+                    return Err(VerificationError::Malformed);
+                }
+                let range_size = u32::from(end - start) + 1;
+                coverage_count = coverage_count
+                    .checked_add(range_size)
+                    .ok_or(VerificationError::Malformed)?;
+                coverage_cursor = coverage_cursor
+                    .checked_add(
+                        u16::try_from(range_size).map_err(|_| VerificationError::Malformed)?,
+                    )
+                    .ok_or(VerificationError::Malformed)?;
+                if coverage_index >= start_coverage_index && coverage_index < coverage_cursor {
+                    let offset = coverage_index - start_coverage_index;
+                    let glyph = start
+                        .checked_add(offset)
+                        .ok_or(VerificationError::Malformed)?;
+                    selected_glyph = Some(ttf_parser::GlyphId(glyph));
+                }
+                previous_end = Some(end);
+            }
+            if coverage_count > u32::from(u16::MAX) || coverage_count != u32::from(expected_count) {
+                return Err(VerificationError::Malformed);
+            }
+            if selected_glyph.is_none() {
+                return Err(VerificationError::InvalidIndex);
+            }
+            if selected_glyph != Some(expected_glyph) {
+                return Err(VerificationError::Mismatch);
+            }
+        }
+        _ => return Err(VerificationError::Malformed),
+    }
+    Ok(())
 }
 
 fn verify_raw_anchor(
@@ -238,18 +378,27 @@ fn verify_raw_anchor(
     minimum_offset: usize,
     parsed: AnchorCoordinates,
 ) -> Result<(), VerificationError> {
-    let anchor = offset_after(data, parent, anchor_offset, minimum_offset)?;
-    if read_u16(data, anchor)? != 1 {
-        return Err(VerificationError::Unsupported);
-    }
-    let raw = AnchorCoordinates {
-        x: read_i16(data, checked_add(anchor, 2)?)?,
-        y: read_i16(data, checked_add(anchor, 4)?)?,
-    };
+    let raw = read_raw_anchor(data, parent, anchor_offset, minimum_offset)?;
     if raw != parsed {
         return Err(VerificationError::Mismatch);
     }
     Ok(())
+}
+
+fn read_raw_anchor(
+    data: &[u8],
+    parent: usize,
+    anchor_offset: u16,
+    minimum_offset: usize,
+) -> Result<AnchorCoordinates, VerificationError> {
+    let anchor = offset_after(data, parent, anchor_offset, minimum_offset)?;
+    if read_u16(data, anchor)? != 1 {
+        return Err(VerificationError::Unsupported);
+    }
+    Ok(AnchorCoordinates {
+        x: read_i16(data, checked_add(anchor, 2)?)?,
+        y: read_i16(data, checked_add(anchor, 4)?)?,
+    })
 }
 
 fn array_record(
@@ -307,9 +456,9 @@ fn checked_mul(left: usize, right: usize) -> Result<usize, VerificationError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        AnchorCoordinates, MarkToBaseAnchorSelection, VerificationError, checked_add, checked_mul,
-        read_u16, verify_coverage_indices, verify_mark_to_base_anchor_format1,
-        verify_raw_anchor_pair,
+        AnchorCoordinates, MarkToBaseAnchorSelection, VerificationError, VerificationResult,
+        checked_add, checked_mul, read_u16, verify_coverage_indices,
+        verify_mark_to_base_anchor_format1, verify_raw_anchor_pair, verify_raw_coverage,
     };
     use ttf_parser::{Face, GlyphId, gpos::PositioningSubtable};
 
@@ -323,6 +472,11 @@ mod tests {
         data: Vec<u8>,
         lookup_type: usize,
         lookup_list_offset: usize,
+        subtable: usize,
+        mark_coverage: usize,
+        base_coverage: usize,
+        mark_array: usize,
+        base_array: usize,
         mark_class: usize,
         mark_anchor_offset: usize,
         base_anchor_offset: usize,
@@ -384,6 +538,11 @@ mod tests {
             data,
             lookup_type: lookup,
             lookup_list_offset: 8,
+            subtable,
+            mark_coverage,
+            base_coverage,
+            mark_array,
+            base_array,
             mark_class,
             mark_anchor_offset,
             base_anchor_offset,
@@ -419,8 +578,34 @@ mod tests {
     fn verify(
         fixture: &Fixture,
         selection: MarkToBaseAnchorSelection,
-    ) -> Result<(), VerificationError> {
+    ) -> Result<VerificationResult, VerificationError> {
         verify_raw_anchor_pair(&fixture.data, selection, MARK_ANCHOR, Some(BASE_ANCHOR))
+    }
+
+    fn coverage_format1(glyphs: &[u16]) -> Vec<u8> {
+        let mut data = vec![0; 12];
+        let coverage = data.len();
+        push_u16(&mut data, 1);
+        push_u16(&mut data, glyphs.len() as u16);
+        for &glyph in glyphs {
+            push_u16(&mut data, glyph);
+        }
+        assert_eq!(coverage, 12);
+        data
+    }
+
+    fn coverage_format2(ranges: &[(u16, u16, u16)]) -> Vec<u8> {
+        let mut data = vec![0; 12];
+        let coverage = data.len();
+        push_u16(&mut data, 2);
+        push_u16(&mut data, ranges.len() as u16);
+        for &(start, end, start_index) in ranges {
+            push_u16(&mut data, start);
+            push_u16(&mut data, end);
+            push_u16(&mut data, start_index);
+        }
+        assert_eq!(coverage, 12);
+        data
     }
 
     fn push_u16(data: &mut Vec<u8>, value: u16) {
@@ -433,7 +618,10 @@ mod tests {
 
     #[test]
     fn accepts_format1_anchors() {
-        assert_eq!(verify(&fixture(1, 1), selection()), Ok(()));
+        assert_eq!(
+            verify(&fixture(1, 1), selection()),
+            Ok(VerificationResult::Verified)
+        );
     }
 
     #[test]
@@ -515,6 +703,153 @@ mod tests {
     }
 
     #[test]
+    fn validates_format1_coverage_glyph_order_and_uniqueness() {
+        let valid = coverage_format1(&[5, 7, 11]);
+        assert_eq!(
+            verify_raw_coverage(&valid, 0, 12, 3, 1, ttf_parser::GlyphId(7), 12),
+            Ok(())
+        );
+
+        assert_eq!(
+            verify_raw_coverage(&valid, 0, 11, 3, 1, ttf_parser::GlyphId(7), 12),
+            Err(VerificationError::Malformed)
+        );
+
+        let unsorted = coverage_format1(&[7, 5, 11]);
+        assert_eq!(
+            verify_raw_coverage(&unsorted, 0, 12, 3, 1, ttf_parser::GlyphId(5), 12),
+            Err(VerificationError::Malformed)
+        );
+
+        let duplicate = coverage_format1(&[5, 5, 11]);
+        assert_eq!(
+            verify_raw_coverage(&duplicate, 0, 12, 3, 1, ttf_parser::GlyphId(5), 12),
+            Err(VerificationError::Malformed)
+        );
+    }
+
+    #[test]
+    fn validates_format2_coverage_ranges() {
+        let valid = coverage_format2(&[(5, 7, 0), (10, 12, 3)]);
+        assert_eq!(
+            verify_raw_coverage(&valid, 0, 12, 6, 4, ttf_parser::GlyphId(11), 12),
+            Ok(())
+        );
+
+        let overlapping = coverage_format2(&[(5, 7, 0), (7, 9, 3)]);
+        assert_eq!(
+            verify_raw_coverage(&overlapping, 0, 12, 6, 0, ttf_parser::GlyphId(5), 12),
+            Err(VerificationError::Malformed)
+        );
+
+        let inconsistent_index = coverage_format2(&[(5, 7, 0), (10, 12, 2)]);
+        assert_eq!(
+            verify_raw_coverage(&inconsistent_index, 0, 12, 6, 0, ttf_parser::GlyphId(5), 12),
+            Err(VerificationError::Malformed)
+        );
+
+        let reversed = coverage_format2(&[(10, 12, 0), (5, 7, 3)]);
+        assert_eq!(
+            verify_raw_coverage(&reversed, 0, 12, 6, 0, ttf_parser::GlyphId(10), 12),
+            Err(VerificationError::Malformed)
+        );
+
+        let count_mismatch = coverage_format2(&[(5, 7, 0), (10, 12, 3)]);
+        assert_eq!(
+            verify_raw_coverage(&count_mismatch, 0, 12, 7, 0, ttf_parser::GlyphId(5), 12),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut range_bounds_mismatch = coverage_format2(&[(5, 7, 0)]);
+        write_u16(&mut range_bounds_mismatch, 14, 2);
+        assert_eq!(
+            verify_raw_coverage(
+                &range_bounds_mismatch,
+                0,
+                12,
+                3,
+                0,
+                ttf_parser::GlyphId(5),
+                12
+            ),
+            Err(VerificationError::Malformed)
+        );
+
+        let reversed_bounds = coverage_format2(&[(7, 5, 0)]);
+        assert_eq!(
+            verify_raw_coverage(&reversed_bounds, 0, 12, 1, 0, ttf_parser::GlyphId(7), 12),
+            Err(VerificationError::Malformed)
+        );
+    }
+
+    #[test]
+    fn rejects_mark_and_base_coverage_count_mismatches() {
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.mark_coverage + 2, 2);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.base_coverage + 2, 2);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.mark_coverage + 2, 0);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.base_coverage + 2, 0);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+    }
+
+    #[test]
+    fn rejects_mark_and_base_array_count_mismatches() {
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.mark_array, 2);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.base_array, 2);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+    }
+
+    #[test]
+    fn rejects_class_count_and_matrix_dimension_mismatches() {
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.subtable + 6, 2);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.mark_class, 1);
+        let mut selected = selection();
+        selected.mark_class = 1;
+        assert_eq!(
+            verify(&font_fixture, selected),
+            Err(VerificationError::InvalidIndex)
+        );
+    }
+
+    #[test]
     fn rejects_invalid_mark_class() {
         let fixture = fixture(1, 1);
         let mut selection = selection();
@@ -538,7 +873,14 @@ mod tests {
         write_u16(&mut font_fixture.data, font_fixture.base_anchor_offset, 0);
         assert_eq!(
             verify_raw_anchor_pair(&font_fixture.data, selection(), MARK_ANCHOR, None),
-            Err(VerificationError::NotApplicable)
+            Ok(VerificationResult::NotApplicable)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.base_anchor_offset, 0);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Mismatch)
         );
 
         let mut font_fixture = fixture(1, 1);
@@ -568,6 +910,20 @@ mod tests {
     fn rejects_truncated_data_and_out_of_bounds_offsets() {
         let mut font_fixture = fixture(1, 1);
         font_fixture.data.truncate(12);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        font_fixture.data.truncate(font_fixture.mark_coverage + 5);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        font_fixture.data.truncate(font_fixture.mark_array + 5);
         assert_eq!(
             verify(&font_fixture, selection()),
             Err(VerificationError::Malformed)
@@ -605,7 +961,7 @@ mod tests {
         write_u16(&mut fixture.data, fixture.mark_class, 1);
         assert_eq!(
             verify(&fixture, selection()),
-            Err(VerificationError::Mismatch)
+            Err(VerificationError::InvalidIndex)
         );
     }
 
@@ -638,6 +994,34 @@ mod tests {
 
         let mut font_fixture = fixture(1, 1);
         write_u16(&mut font_fixture.data, font_fixture.lookup_type + 6, 6);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.subtable + 2, 0);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.subtable + 2, 11);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Err(VerificationError::Malformed)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.subtable + 2, 12);
+        assert_eq!(
+            verify(&font_fixture, selection()),
+            Ok(VerificationResult::Verified)
+        );
+
+        let mut font_fixture = fixture(1, 1);
+        write_u16(&mut font_fixture.data, font_fixture.subtable + 4, 11);
         assert_eq!(
             verify(&font_fixture, selection()),
             Err(VerificationError::Malformed)
@@ -979,7 +1363,7 @@ mod tests {
                     mark_anchor,
                     Some(base_anchor),
                 ),
-                Ok(())
+                Ok(VerificationResult::Verified)
             );
         }
     }
@@ -1092,7 +1476,7 @@ mod tests {
                 },
                 None,
             ),
-            Err(VerificationError::NotApplicable)
+            Ok(VerificationResult::NotApplicable)
         );
     }
 }

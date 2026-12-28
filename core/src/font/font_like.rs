@@ -411,7 +411,7 @@ mod tests {
         Font::from_font_file(
             gc_context,
             FontDescriptor::from_parts("TestArabic", false, false),
-            FontFileData::new(FONT_DATA.to_vec()),
+            FontFileData::new(FONT_DATA),
             0,
             FontType::Device,
         )

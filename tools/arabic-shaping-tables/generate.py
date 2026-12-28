@@ -71,7 +71,7 @@ def read_marks(path):
         if len(fields) < 3:
             continue
         cp = int(fields[0], 16)
-        if fields[2] == "Mn" and in_ranges(cp):
+        if fields[2] in ("Mn", "Mc", "Me") and (in_ranges(cp) or 0x0800 <= cp <= 0x08FF):
             marks.append(cp)
     return marks
 
@@ -122,7 +122,7 @@ def main(joining_path, forms_path):
     print("];")
     print()
 
-    print("// is_mark ranges (general category Mn):")
+    print("// is_mark ranges (general categories Mn, Mc, and Me):")
     print("    " + " | ".join(
         f"0x{lo:04X}..=0x{hi:04X}" if lo != hi else f"0x{lo:04X}"
         for lo, hi in ranges(read_marks(forms_path))
