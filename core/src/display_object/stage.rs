@@ -7,7 +7,7 @@ use crate::avm2::{
     Stage3DObject as Avm2Stage3DObject, StageObject as Avm2StageObject,
 };
 use crate::backend::ui::MouseCursor;
-use crate::config::Letterbox;
+use crate::config::{Letterbox, ParagraphDirection};
 use crate::context::{RenderContext, UpdateContext};
 use crate::display_object::container::{ChildContainer, TDisplayObjectContainer};
 use crate::display_object::interactive::{InteractiveObjectBase, TInteractiveObject};
@@ -107,6 +107,9 @@ pub struct StageData<'gc> {
     /// Determines how player content is resized to fit the stage.
     letterbox: Cell<Letterbox>,
 
+    /// Base paragraph direction used when shaping right-to-left device text.
+    paragraph_direction: Cell<ParagraphDirection>,
+
     /// The quality settings of the stage.
     quality: Cell<StageQuality>,
 
@@ -162,6 +165,7 @@ impl<'gc> Stage<'gc> {
                 child: RefLock::new(ChildContainer::new(&movie)),
                 background_color: Cell::new(None),
                 letterbox: Cell::new(Letterbox::Fullscreen),
+                paragraph_direction: Cell::new(ParagraphDirection::Auto),
                 // This is updated when we set the root movie
                 movie_size: Cell::new((0, 0)),
                 quality: Default::default(),
@@ -223,6 +227,14 @@ impl<'gc> Stage<'gc> {
 
     pub fn set_letterbox(self, letterbox: Letterbox) {
         self.0.letterbox.set(letterbox)
+    }
+
+    pub fn paragraph_direction(self) -> ParagraphDirection {
+        self.0.paragraph_direction.get()
+    }
+
+    pub fn set_paragraph_direction(self, paragraph_direction: ParagraphDirection) {
+        self.0.paragraph_direction.set(paragraph_direction);
     }
 
     /// Get the size of the SWF file.

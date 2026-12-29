@@ -1,7 +1,7 @@
 use crate::backends::{FontRendererKind, TestAudioBackend};
 use crate::environment::{Environment, RenderInterface};
 use crate::options::RenderOptions;
-use ruffle_core::config::NetworkingAccessMode;
+use ruffle_core::config::{NetworkingAccessMode, ParagraphDirection};
 use ruffle_core::tag_utils::SwfMovieData;
 use ruffle_core::{EmulatedPlatform, PlayerBuilder, PlayerMode, PlayerRuntime};
 use ruffle_render::backend::{RenderBackend, ViewportDimensions};
@@ -23,6 +23,7 @@ pub struct PlayerOptions {
     allow_networking: Option<NetworkingAccessMode>,
     with_default_font: bool,
     device_font_renderer: FontRendererKind,
+    text_direction: Option<ParagraphDirection>,
 }
 
 impl PlayerOptions {
@@ -50,6 +51,10 @@ impl PlayerOptions {
         // An unset platform means it's unknown, so keep the player's default.
         if let Some(platform) = self.platform {
             player_builder = player_builder.with_platform(platform);
+        }
+
+        if let Some(text_direction) = self.text_direction {
+            player_builder = player_builder.with_paragraph_direction(text_direction);
         }
 
         if self.with_video {

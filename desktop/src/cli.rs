@@ -5,7 +5,7 @@ use clap::{Parser, ValueEnum};
 #[cfg(feature = "shell-completions")]
 use clap_complete::Shell;
 use ruffle_core::backend::navigator::SocketMode;
-use ruffle_core::config::Letterbox;
+use ruffle_core::config::{Letterbox, ParagraphDirection};
 use ruffle_core::events::{GamepadButton, KeyCode};
 use ruffle_core::{LoadBehavior, PlayerRuntime, StageAlign, StageScaleMode};
 use ruffle_render::quality::StageQuality;
@@ -173,6 +173,10 @@ pub struct Opt {
     /// Specify how Ruffle should handle areas outside the movie stage.
     #[clap(long)]
     pub letterbox: Option<Letterbox>,
+
+    /// Base paragraph direction for right-to-left device text shaping (auto, ltr, rtl).
+    #[clap(long)]
+    pub text_direction: Option<ParagraphDirection>,
 
     /// Spoofs the root SWF URL provided to ActionScript.
     #[clap(long, value_parser)]

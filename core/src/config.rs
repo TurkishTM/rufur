@@ -82,3 +82,48 @@ pub enum NetworkingAccessMode {
     #[cfg_attr(feature = "serde", serde(rename = "none"))]
     None,
 }
+
+/// Controls the base paragraph direction used when shaping right-to-left device text.
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
+pub enum ParagraphDirection {
+    /// Derive each paragraph's direction from its first strong character (UAX #9 P2/P3),
+    /// defaulting to left-to-right.
+    #[default]
+    Auto,
+
+    /// Lay out paragraphs left-to-right (base bidi level 0).
+    Ltr,
+
+    /// Lay out paragraphs right-to-left (base bidi level 1).
+    Rtl,
+}
+
+impl fmt::Display for ParagraphDirection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ParagraphDirection::Auto => "auto",
+            ParagraphDirection::Ltr => "ltr",
+            ParagraphDirection::Rtl => "rtl",
+        })
+    }
+}
+
+impl FromStr for ParagraphDirection {
+    type Err = ParseEnumError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let direction = match s {
+            "auto" => ParagraphDirection::Auto,
+            "ltr" => ParagraphDirection::Ltr,
+            "rtl" => ParagraphDirection::Rtl,
+            _ => return Err(ParseEnumError),
+        };
+        Ok(direction)
+    }
+}

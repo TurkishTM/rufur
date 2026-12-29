@@ -1,3 +1,4 @@
+use crate::config::ParagraphDirection;
 use crate::font::arabic_shaping;
 use crate::font::glyph::GlyphRef;
 use crate::font::{Font, FontMetrics, FontType, Glyph};
@@ -25,18 +26,31 @@ pub struct EvalParameters {
 
     /// The color to render the font with.
     pub color: swf::Color,
+
+    /// Base paragraph direction for right-to-left device text shaping.
+    pub paragraph_direction: ParagraphDirection,
 }
 
 impl EvalParameters {
     /// Convert the formatting on a text span over to font evaluation
     /// parameters.
     pub fn from_span(span: &TextSpan) -> Self {
+        Self::from_span_with_direction(span, ParagraphDirection::Auto)
+    }
+
+    /// Convert the formatting on a text span over to font evaluation
+    /// parameters with an explicit base paragraph direction.
+    pub fn from_span_with_direction(
+        span: &TextSpan,
+        paragraph_direction: ParagraphDirection,
+    ) -> Self {
         let color = swf::Color::from_rgb(span.font.color.to_rgb(), 0xFF);
         Self {
             height: Twips::from_pixels(span.font.size),
             letter_spacing: Twips::from_pixels(span.font.letter_spacing),
             kerning: span.font.kerning,
             color,
+            paragraph_direction,
         }
     }
 
@@ -291,7 +305,10 @@ pub trait FontLike<'gc> {
         {
             let logical: Vec<(usize, char)> = chars().collect();
             let text_chars: Vec<char> = logical.iter().map(|&(_, c)| c).collect();
-            if let Some(display) = arabic_shaping::shape_for_display(&text_chars) {
+            if let Some(display) = arabic_shaping::shape_for_display_with_direction(
+                &text_chars,
+                params.paragraph_direction,
+            ) {
                 let order = &display.visual_order;
                 for (k, &i) in order.iter().enumerate() {
                     let (pos, original) = logical[i];
@@ -345,6 +362,7 @@ fn round_to_pixel(t: Twips) -> Twips {
 #[cfg(test)]
 mod tests {
     use super::{EvalParameters, FontLike};
+    use crate::config::ParagraphDirection;
     use crate::font::{Font, FontDescriptor, FontFileData, FontSet, FontType};
     use crate::string::WStr;
     use gc_arena::{Arena, Mutation, Static};
@@ -366,6 +384,7 @@ mod tests {
             letter_spacing: Twips::ZERO,
             kerning: false,
             color: swf::Color::from_rgb(0, 255),
+            paragraph_direction: ParagraphDirection::Auto,
         }
     }
 
@@ -614,6 +633,43 @@ mod tests {
                     (2, 500, 500, '\u{0627}'),
                 ]
             );
+
+            Static(())
+        });
+    }
+
+    #[test]
+    fn device_font_respects_explicit_paragraph_direction() {
+        let _arena: Arena<Static<()>> = Arena::new(|gc_context| {
+            let font = ttf_font(gc_context);
+            // "A سلام": Latin first, Arabic second.
+            let text = WStr::from_units(&[0x0041u16, 0x0020, 0x0633, 0x0644, 0x0627, 0x0645]);
+
+            let mut auto_positions = Vec::new();
+            font.evaluate(text, params(), |pos, _, _, _, x| {
+                auto_positions.push((pos, x.get()));
+            });
+
+            let mut rtl_params = params();
+            rtl_params.paragraph_direction = ParagraphDirection::Rtl;
+            let mut rtl_positions = Vec::new();
+            font.evaluate(text, rtl_params, |pos, _, _, _, x| {
+                rtl_positions.push((pos, x.get()));
+            });
+
+            // Under Auto, 'A' (pos 0) is leftmost (x == 0) and the Arabic letters sit to its right.
+            let auto_a_x = auto_positions.iter().find(|&&(p, _)| p == 0).unwrap().1;
+            let auto_seen_x = auto_positions.iter().find(|&&(p, _)| p == 2).unwrap().1;
+            assert_eq!(auto_a_x, 0);
+            assert!(auto_seen_x > auto_a_x);
+
+            // Under Rtl, the Arabic letters sit to the left and 'A' sits rightmost.
+            let rtl_a_x = rtl_positions.iter().find(|&&(p, _)| p == 0).unwrap().1;
+            let rtl_seen_x = rtl_positions.iter().find(|&&(p, _)| p == 2).unwrap().1;
+            let rtl_meem_x = rtl_positions.iter().find(|&&(p, _)| p == 5).unwrap().1;
+            assert_eq!(rtl_meem_x, 0);
+            assert!(rtl_seen_x > rtl_meem_x);
+            assert!(rtl_a_x > rtl_seen_x);
 
             Static(())
         });

@@ -24,7 +24,7 @@ use crate::backend::{
 };
 use crate::compatibility_rules::CompatibilityRules;
 use crate::compatibility_rules::UrlRewriteStage;
-use crate::config::{Letterbox, NetworkingAccessMode};
+use crate::config::{Letterbox, NetworkingAccessMode, ParagraphDirection};
 use crate::context::{ActionQueue, ActionType, RenderContext, UpdateContext};
 use crate::context_menu::{
     BuiltInItemFlags, ContextMenuCallback, ContextMenuItem, ContextMenuState,
@@ -991,6 +991,24 @@ impl Player {
 
     pub fn set_letterbox(&mut self, letterbox: Letterbox) {
         self.mutate_with_update_context(|context| context.stage.set_letterbox(letterbox))
+    }
+
+    pub fn paragraph_direction(&mut self) -> ParagraphDirection {
+        self.mutate_with_update_context(|context| context.stage.paragraph_direction())
+    }
+
+    pub fn set_paragraph_direction(&mut self, direction: ParagraphDirection) {
+        let changed = self.mutate_with_update_context(|context| {
+            if context.stage.paragraph_direction() == direction {
+                return false;
+            }
+            context.stage.set_paragraph_direction(direction);
+            relayout_edit_texts(context.stage.into(), context);
+            true
+        });
+        if changed {
+            self.needs_render = true;
+        }
     }
 
     pub fn movie_width(&mut self) -> u32 {
@@ -2639,6 +2657,7 @@ pub struct PlayerBuilder {
     allow_fullscreen: bool,
     fullscreen: bool,
     letterbox: Letterbox,
+    paragraph_direction: ParagraphDirection,
     max_execution_duration: Duration,
     viewport_width: u32,
     viewport_height: u32,
@@ -2696,6 +2715,7 @@ impl PlayerBuilder {
             fullscreen: false,
             // Disable script timeout in debug builds by default.
             letterbox: Letterbox::Fullscreen,
+            paragraph_direction: ParagraphDirection::Auto,
             max_execution_duration: Duration::from_secs(if cfg!(debug_assertions) {
                 u64::MAX
             } else {
@@ -2831,6 +2851,13 @@ impl PlayerBuilder {
     #[inline]
     pub fn with_letterbox(mut self, letterbox: Letterbox) -> Self {
         self.letterbox = letterbox;
+        self
+    }
+
+    /// Sets the base paragraph direction for right-to-left device text shaping.
+    #[inline]
+    pub fn with_paragraph_direction(mut self, paragraph_direction: ParagraphDirection) -> Self {
+        self.paragraph_direction = paragraph_direction;
         self
     }
 
@@ -3233,6 +3260,7 @@ impl PlayerBuilder {
         });
         player_lock.audio.set_frame_rate(frame_rate);
         player_lock.set_letterbox(self.letterbox);
+        player_lock.set_paragraph_direction(self.paragraph_direction);
         player_lock.set_quality(self.quality);
         player_lock.set_viewport_dimensions(ViewportDimensions {
             width: self.viewport_width,
@@ -3276,6 +3304,18 @@ pub struct DragObject<'gc> {
     /// The bounding rectangle where the clip will be maintained.
     #[collect(require_static)]
     pub constraint: Rectangle<Twips>,
+}
+
+fn relayout_edit_texts<'gc>(obj: DisplayObject<'gc>, context: &mut UpdateContext<'gc>) {
+    if let Some(edit_text) = obj.as_edit_text() {
+        edit_text.relayout(context);
+    }
+    if let Some(container) = obj.as_container() {
+        let children: Vec<_> = container.iter_render_list().collect();
+        for child in children {
+            relayout_edit_texts(child, context);
+        }
+    }
 }
 
 fn run_mouse_pick<'gc>(
@@ -3408,5 +3448,163 @@ mod frame_pacing_tests {
                 .chunks(2)
                 .all(|pair| pair == [0, 1])
         );
+    }
+}
+
+#[cfg(test)]
+mod paragraph_direction_tests {
+    use super::*;
+    use crate::font::FontFileData;
+    use swf::{Compression, Header, PlaceObject, PlaceObjectAction, SwfStr, Tag};
+
+    const TEST_ARABIC_TTF: &[u8] =
+        include_bytes!("../../tests/tests/swfs/fonts/device_font_arabic_shaping/TestArabic.ttf");
+
+    fn edit_text_swf(text: &str) -> SwfMovieData {
+        let header = Header {
+            compression: Compression::None,
+            version: 10,
+            stage_size: Rectangle {
+                x_min: Twips::ZERO,
+                x_max: Twips::from_pixels_i32(400),
+                y_min: Twips::ZERO,
+                y_max: Twips::from_pixels_i32(60),
+            },
+            frame_rate: swf::Fixed8::from_f32(30.0),
+            num_frames: 1,
+        };
+        let edit_text = swf::EditText::new()
+            .with_id(1)
+            .with_bounds(Rectangle {
+                x_min: Twips::ZERO,
+                x_max: Twips::from_pixels_i32(400),
+                y_min: Twips::ZERO,
+                y_max: Twips::from_pixels_i32(40),
+            })
+            .with_font_class(SwfStr::from_utf8_str("TestArabic"), Twips::new(480))
+            .with_color(Some(Color::BLACK))
+            .with_layout(Some(Default::default()))
+            .with_initial_text(Some(SwfStr::from_utf8_str(text)));
+        let place = PlaceObject {
+            version: 2,
+            action: PlaceObjectAction::Place(1),
+            depth: 1,
+            matrix: None,
+            color_transform: None,
+            ratio: None,
+            name: None,
+            clip_depth: None,
+            class_name: None,
+            filters: None,
+            background_color: None,
+            blend_mode: None,
+            clip_actions: None,
+            has_image: false,
+            is_bitmap_cached: None,
+            is_visible: None,
+            amf_data: None,
+        };
+        let tags = [
+            Tag::DefineEditText(Box::new(edit_text)),
+            Tag::PlaceObject(Box::new(place)),
+            Tag::ShowFrame,
+        ];
+        let mut bytes = Vec::new();
+        swf::write_swf(&header, &tags, &mut bytes).expect("test SWF should serialize");
+        SwfMovieData::from_data(&bytes, "file:///test.swf".to_string(), None, None)
+            .expect("test SWF should parse")
+    }
+
+    fn player_with_edit_text(text: &str, direction: ParagraphDirection) -> Arc<Mutex<Player>> {
+        let player = PlayerBuilder::new()
+            .with_paragraph_direction(direction)
+            .build();
+        {
+            let mut lock = player.lock().unwrap();
+            lock.register_device_font(FontDefinition::FontFile {
+                name: "TestArabic".into(),
+                is_bold: false,
+                is_italic: false,
+                data: FontFileData::new(TEST_ARABIC_TTF),
+                index: 0,
+            });
+            let movie = edit_text_swf(text);
+            lock.mutate_with_update_context(|context| {
+                context.set_root_movie(movie);
+            });
+            lock.run_frame();
+        }
+        player
+    }
+
+    fn char_x_mins(player: &Arc<Mutex<Player>>, len: usize) -> Vec<i32> {
+        let mut lock = player.lock().unwrap();
+        lock.mutate_with_update_context(|context| {
+            fn find_edit_text<'gc>(obj: DisplayObject<'gc>) -> Option<EditText<'gc>> {
+                if let Some(et) = obj.as_edit_text() {
+                    return Some(et);
+                }
+                obj.as_container()
+                    .and_then(|c| c.iter_render_list().find_map(find_edit_text))
+            }
+            let et = find_edit_text(context.stage.into()).expect("EditText should be on stage");
+            (0..len)
+                .map(|i| {
+                    et.char_bounds(i)
+                        .expect("character should have bounds")
+                        .x_min
+                        .get()
+                })
+                .collect()
+        })
+    }
+
+    #[test]
+    fn define_edit_text_respects_paragraph_direction_override() {
+        // "Ali اسمي": indices 0..3 = "Ali", 3 = ' ', 4..8 = "اسمي".
+        let ali = "Ali \u{627}\u{633}\u{645}\u{64a}";
+        let auto_player = player_with_edit_text(ali, ParagraphDirection::Auto);
+        let auto_x = char_x_mins(&auto_player, 8);
+        // Auto (LTR): A < l < i < space < ي < م < س < ا
+        assert!(auto_x[0] < auto_x[1] && auto_x[1] < auto_x[2]);
+        assert!(auto_x[2] < auto_x[7]);
+        assert!(auto_x[7] < auto_x[6] && auto_x[6] < auto_x[5] && auto_x[5] < auto_x[4]);
+
+        let rtl_player = player_with_edit_text(ali, ParagraphDirection::Rtl);
+        let rtl_x = char_x_mins(&rtl_player, 8);
+        // Rtl (matches browser dir="rtl"): ي < م < س < ا < space < A < l < i
+        assert!(rtl_x[7] < rtl_x[6] && rtl_x[6] < rtl_x[5] && rtl_x[5] < rtl_x[4]);
+        assert!(rtl_x[4] < rtl_x[0]);
+        assert!(rtl_x[0] < rtl_x[1] && rtl_x[1] < rtl_x[2]);
+
+        // Switching paragraph direction dynamically relayouts the existing DefineEditText.
+        auto_player
+            .lock()
+            .unwrap()
+            .set_paragraph_direction(ParagraphDirection::Rtl);
+        assert_eq!(char_x_mins(&auto_player, 8), rtl_x);
+        auto_player
+            .lock()
+            .unwrap()
+            .set_paragraph_direction(ParagraphDirection::Ltr);
+        assert_eq!(char_x_mins(&auto_player, 8), auto_x);
+
+        // "A مرحبا B": under Rtl, B (8) is leftmost, Arabic in the middle, A (0) is rightmost.
+        let surrounded = "A \u{645}\u{631}\u{62d}\u{628}\u{627} B";
+        let rtl_surrounded = player_with_edit_text(surrounded, ParagraphDirection::Rtl);
+        let x = char_x_mins(&rtl_surrounded, 9);
+        assert!(x[8] < x[6] && x[6] < x[2] && x[2] < x[0]);
+
+        // "A مرحبا 09 B": under Rtl, B (11) < '0' (8) < '9' (9) < Arabic (6..2) < A (0).
+        let with_digits = "A \u{645}\u{631}\u{62d}\u{628}\u{627} 09 B";
+        let rtl_digits = player_with_edit_text(with_digits, ParagraphDirection::Rtl);
+        let x = char_x_mins(&rtl_digits, 12);
+        assert!(x[11] < x[8] && x[8] < x[9] && x[9] < x[6] && x[6] < x[2] && x[2] < x[0]);
+
+        // "مرحبا Ali": Ltr forces Arabic leftmost and Ali rightmost.
+        let arabic_first = "\u{645}\u{631}\u{62d}\u{628}\u{627} Ali";
+        let ltr_player = player_with_edit_text(arabic_first, ParagraphDirection::Ltr);
+        let x = char_x_mins(&ltr_player, 9);
+        assert!(x[4] < x[0] && x[0] < x[6] && x[6] < x[7] && x[7] < x[8]);
     }
 }

@@ -209,6 +209,7 @@ mod tests {
             letter_spacing,
             kerning,
             color: swf::Color::BLACK,
+            paragraph_direction: crate::config::ParagraphDirection::Auto,
         }
     }
 

@@ -1,6 +1,7 @@
 //! Layout box structure
 pub mod context;
 
+use crate::config::ParagraphDirection;
 use crate::drawing::Drawing;
 use crate::font::arabic_shaping;
 use crate::font::{DefaultFont, EvalParameters, Font, FontDescriptor, FontLike, FontSet, FontType};
@@ -24,6 +25,7 @@ pub struct LayoutParams<'gc> {
     pub is_input: bool,
     pub is_word_wrap: bool,
     pub font_type: FontType,
+    pub paragraph_direction: ParagraphDirection,
 }
 
 /// Accumulates state while incrementally laying out a run of text.
@@ -41,6 +43,9 @@ pub struct LayoutBuilder<'a, 'gc> {
 
     /// Type of the font used by the text field.
     font_type: FontType,
+
+    /// Base paragraph direction for right-to-left device text shaping.
+    paragraph_direction: ParagraphDirection,
 
     /// The position to put text into.
     ///
@@ -145,6 +150,7 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
             is_input: params.is_input,
             is_word_wrap: params.is_word_wrap,
             font_type: params.font_type,
+            paragraph_direction: params.paragraph_direction,
         }
     }
 
@@ -186,7 +192,7 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
         self.font_set = Some(font_set);
         self.newspan(span);
 
-        let params = EvalParameters::from_span(span);
+        let params = EvalParameters::from_span_with_direction(span, self.paragraph_direction);
 
         for range in span_text.split_indices([b'\n', b'\r', b'\t']) {
             let slice_start = range.start;
@@ -703,13 +709,14 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
     /// work, and it should only be called internally.
     fn append_text_fragment(&mut self, text: &'a WStr, start: usize, end: usize, span: &TextSpan) {
         let font_set = self.font_set.expect("text fragment requires a font");
-        let params = EvalParameters::from_span(span);
+        let params = EvalParameters::from_span_with_direction(span, self.paragraph_direction);
         let metrics = font_set.metrics();
         let ascent = metrics.ascent(params.height());
         let descent = metrics.descent(params.height());
         let box_origin = self.cursor - (Twips::ZERO, ascent).into();
 
-        let mut new_box = LayoutBox::from_text(text, start, end, font_set, span);
+        let mut new_box =
+            LayoutBox::from_text(text, start, end, font_set, span, self.paragraph_direction);
         let text_width = new_box.text_width();
         new_box.bounds = BoxBounds::from_position_and_size(
             box_origin,
@@ -1256,8 +1263,9 @@ impl<'gc> LayoutBox<'gc> {
         end: usize,
         font_set: FontSet<'gc>,
         span: &TextSpan,
+        paragraph_direction: ParagraphDirection,
     ) -> Self {
-        let params = EvalParameters::from_span(span);
+        let params = EvalParameters::from_span_with_direction(span, paragraph_direction);
 
         // The callback order and its `x` are visual, and a character absorbed
         // into a ligature reports no advance, so both vectors below are filled
@@ -1302,8 +1310,10 @@ impl<'gc> LayoutBox<'gc> {
                 .chars()
                 .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
                 .collect();
-            if let Some(display) = arabic_shaping::shape_for_display(&text_chars)
-                && display.levels.len() == char_rtl.len()
+            if let Some(display) = arabic_shaping::shape_for_display_with_direction(
+                &text_chars,
+                params.paragraph_direction,
+            ) && display.levels.len() == char_rtl.len()
             {
                 for (rtl, level) in char_rtl.iter_mut().zip(display.levels) {
                     *rtl = level % 2 == 1;
@@ -1889,6 +1899,7 @@ mod caret_tests {
 #[cfg(test)]
 mod shaped_walk_tests {
     use super::Layout;
+    use crate::config::ParagraphDirection;
     use crate::font::EvalParameters;
     use crate::font::{Font, FontLike, FontType};
     use crate::string::WStr;
@@ -1953,6 +1964,7 @@ mod shaped_walk_tests {
             letter_spacing: Twips::ZERO,
             kerning: false,
             color: swf::Color::from_rgb(0, 255),
+            paragraph_direction: ParagraphDirection::Auto,
         }
     }
 
