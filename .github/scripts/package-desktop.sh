@@ -11,7 +11,7 @@
 #
 # Output: ./rufur-<version>-<target>.<archive>.
 #   Windows  rufur.exe, README.md, LICENSE.md
-#   Linux    rufur, README.md, LICENSE.md
+#   Linux    rufur, README.md, LICENSE.md, rs.rufur.Rufur.desktop, rs.rufur.Rufur.svg
 #   macOS    Rufur.app, README.md, LICENSE.md
 #
 # macOS gets a bundle rather than a bare binary because the name, the
@@ -27,9 +27,11 @@ archive="${ARCHIVE:-tar.gz}"
 
 exe=""
 macos=false
+linux=false
 case "${target}" in
     *windows*) exe=".exe" ;;
     *darwin*) macos=true ;;
+    *linux*) linux=true ;;
 esac
 
 bin_dir="${CARGO_BUILD_DIR:-target/${target}/dist}"
@@ -70,6 +72,12 @@ else
     cp "${binary}" "${stage}/rufur${exe}"
     chmod +x "${stage}/rufur${exe}"
     members=("rufur${exe}")
+fi
+
+if [ "${linux}" = true ]; then
+    cp "${repo_root}/desktop/packages/linux/rs.rufur.Rufur.desktop" "${stage}/"
+    cp "${repo_root}/desktop/packages/linux/rs.rufur.Rufur.svg" "${stage}/"
+    members+=(rs.rufur.Rufur.desktop rs.rufur.Rufur.svg)
 fi
 
 cp "${repo_root}/README.md" "${stage}/README.md"
