@@ -3,7 +3,7 @@
 <!--
     wix extension add -g WixToolset.UI.wixext
     wix extension add -g WixToolset.Util.wixext
-    RUFFLE_VERSION="xxxxxx" wix build ruffle.wxs -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext -arch x64
+    RUFUR_VERSION="xxxxxx" wix build ruffle.wxs -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext -arch x64
 -->
 
 <Wix xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
@@ -29,7 +29,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
             Manufacturer='Ruffle LLC'
             Language='1033'
             Codepage='65001'
-            Version='$(env.RUFFLE_VERSION)'
+            Version='$(env.RUFUR_VERSION)'
             InstallerVersion='500'
             Compressed='yes'>
 
@@ -44,7 +44,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
         <Property Id="INSTALLDESKTOPSHORTCUT" Secure="yes" Value="1"/>
 
         <StandardDirectory Id="ProgramFiles6432Folder">
-            <Directory Id='INSTALLFOLDER' Name='ruffle'>
+            <Directory Id='INSTALLFOLDER' Name='Rufur'>
                 <Component Id='EnsureDirectoryWritable' Guid='372b3408-c431-4f8b-99a4-f5518cb87f9e'>
                     <CreateFolder>
                         <util:PermissionEx User="Users" GenericAll="yes"/>
@@ -94,31 +94,31 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
 
         <Component Id='Associations' Guid='2216512a-9c76-412f-ba36-08e703a56f25'>
             <!--
-                This creates the Ruffle progids and *hints* that Ruffle can be associated with them.
+                This creates the Rufur progids and *hints* that Rufur can be associated with them.
                 This may or may not cause Windows to make the association, but more likely makes it ask the user
                 what they want the next time they open a swf.
             -->
 
-            <ProgId Id='Ruffle.swf' Description='Flash Movie' Icon="DesktopEXE" IconIndex="1">
+            <ProgId Id='Rufur.swf' Description='Flash Movie' Icon="DesktopEXE" IconIndex="1">
                 <Extension Id='swf' ContentType='application/x-shockwave-flash'>
                     <Verb Id='open' Command='Open' TargetFile='DesktopEXE' Argument='"%1"'/>
                 </Extension>
             </ProgId>
-            <ProgId Id='Ruffle.spl' Description='Flash Movie' Icon="DesktopEXE" IconIndex="1">
+            <ProgId Id='Rufur.spl' Description='Flash Movie' Icon="DesktopEXE" IconIndex="1">
                 <Extension Id='spl' ContentType='application/x-shockwave-flash'>
                     <Verb Id='open' Command='Open' TargetFile='DesktopEXE' Argument='"%1"'/>
                 </Extension>
             </ProgId>
-            <ProgId Id='Ruffle.ruf' Description='Rufur Bundle' Icon="DesktopEXE" IconIndex="1">
+            <ProgId Id='Rufur.ruf' Description='Rufur Bundle' Icon="DesktopEXE" IconIndex="1">
                 <Extension Id='ruf' ContentType='application/x.ruffle-bundle+zip'>
                     <Verb Id='open' Command='Open' TargetFile='DesktopEXE' Argument='"%1"'/>
                 </Extension>
             </ProgId>
 
-            <!-- This tells Windows to include Ruffle in the "Open With" dialog -->
-            <RegistryValue Root="HKCR" Key=".swf\OpenWithProgids" Name="Ruffle.swf" Value="" Type="string"/>
-            <RegistryValue Root="HKCR" Key=".spl\OpenWithProgids" Name="Ruffle.spl" Value="" Type="string"/>
-            <RegistryValue Root="HKCR" Key=".ruf\OpenWithProgids" Name="Ruffle.ruf" Value="" Type="string"/>
+            <!-- This tells Windows to include Rufur in the "Open With" dialog -->
+            <RegistryValue Root="HKCR" Key=".swf\OpenWithProgids" Name="Rufur.swf" Value="" Type="string"/>
+            <RegistryValue Root="HKCR" Key=".spl\OpenWithProgids" Name="Rufur.spl" Value="" Type="string"/>
+            <RegistryValue Root="HKCR" Key=".ruf\OpenWithProgids" Name="Rufur.ruf" Value="" Type="string"/>
         </Component>
 
         <Component Id='ApplicationInfo' Guid='f7e7c5bb-729c-427e-b913-fd0d2e11a143'>

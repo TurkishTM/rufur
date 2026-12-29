@@ -100,7 +100,6 @@
         <name xml:lang="zh-CN">Rufur 项目组</name>
         <name xml:lang="zh-TW">Rufur 團隊</name>
     </developer>
-    <update_contact>ruffle@ruffle.rs</update_contact>
     <launchable type="desktop-id">rs.rufur.Rufur.desktop</launchable>
     <description>
         <p>

@@ -1,4 +1,4 @@
-# Ruffle installer (.msi)
+# Rufur installer (.msi)
 
 ## Prerequisites
 
@@ -7,14 +7,14 @@ To build the msi, you need to set up your environment first:
 - [Install `wix`](https://wixtoolset.org/docs/intro/#nettool) (`dotnet tool install --global wix`)
 - `wix extension add -g WixToolset.UI.wixext` to add the UI extension
 - `wix extension add -g WixToolset.Util.wixext` to add the util extension
-- [Build Ruffle desktop](../../../../README.md) for releases (`cargo build --release`)
+- [Build Rufur desktop](../../../../README.md) for releases (`cargo build --release`)
   - or at least have a prebuilt `exe` ready to go at `target/release/ruffle_desktop.exe` (inside repository root)
 
 ## Environment variables
 
-### `RUFFLE_VERSION` (required)
+### `RUFUR_VERSION` (required)
 
-This should be set to the version of Ruffle that this MSI contains.
+This should be set to the version of Rufur that this MSI contains.
 The format should either be `1.2.3` or `1.2.3.4` - however the fourth value is IGNORED by Windows for "is it the same version or newer" checks.
 
 ### `CARGO_BUILD_DIR` (optional)
