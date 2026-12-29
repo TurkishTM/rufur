@@ -3540,7 +3540,7 @@ mod paragraph_direction_tests {
     fn char_x_mins(player: &Arc<Mutex<Player>>, len: usize) -> Vec<i32> {
         let mut lock = player.lock().unwrap();
         lock.mutate_with_update_context(|context| {
-            fn find_edit_text<'gc>(obj: DisplayObject<'gc>) -> Option<EditText<'gc>> {
+            fn find_edit_text(obj: DisplayObject<'_>) -> Option<EditText<'_>> {
                 if let Some(et) = obj.as_edit_text() {
                     return Some(et);
                 }
