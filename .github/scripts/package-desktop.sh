@@ -9,16 +9,27 @@
 #   GITHUB_ENV       When set, the archive name is appended to it for later steps.
 #   GITHUB_OUTPUT    When set, the archive name is written there as the `file` output.
 #
-# Output: ./rufur-<version>-<target>.<archive>, flat (no directory inside).
+# Output: ./rufur-<version>-<target>.<archive>.
+#   Windows  rufur.exe, README.md, LICENSE.md
+#   Linux    rufur, README.md, LICENSE.md
+#   macOS    Rufur.app, README.md, LICENSE.md
+#
+# macOS gets a bundle rather than a bare binary because the name, the
+# identifier and the icon that Finder and LaunchServices show all come from
+# Contents/Info.plist, and the icon comes from Contents/Resources/Rufur.icns.
 set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 target="${TARGET:?TARGET is required}"
 version="${VERSION:?VERSION is required}"
 archive="${ARCHIVE:-tar.gz}"
 
 exe=""
+macos=false
 case "${target}" in
     *windows*) exe=".exe" ;;
+    *darwin*) macos=true ;;
 esac
 
 bin_dir="${CARGO_BUILD_DIR:-target/${target}/dist}"
@@ -36,16 +47,39 @@ fi
 stage="$(mktemp -d)"
 trap 'rm -rf "${stage}"' EXIT
 
-cp "${binary}" "${stage}/rufur${exe}"
-cp README.md "${stage}/README.md"
-cp LICENSE.md "${stage}/LICENSE.md"
-chmod +x "${stage}/rufur${exe}"
+members=()
+if [ "${macos}" = true ]; then
+    if ! command -v iconutil >/dev/null 2>&1; then
+        echo "package-desktop: iconutil is needed to build Rufur.icns for ${target}" >&2
+        exit 1
+    fi
+    app="${stage}/Rufur.app"
+    mkdir -p "${app}/Contents/MacOS" "${app}/Contents/Resources"
+    cp "${binary}" "${app}/Contents/MacOS/rufur"
+    chmod +x "${app}/Contents/MacOS/rufur"
+    cp "${repo_root}/desktop/packages/macOS/Contents/Info.plist" "${app}/Contents/Info.plist"
+    iconutil -c icns \
+        "${repo_root}/desktop/assets/Assets.xcassets/RuffleMacIcon.iconset" \
+        -o "${app}/Contents/Resources/Rufur.icns"
+    if [ ! -s "${app}/Contents/Resources/Rufur.icns" ]; then
+        echo "package-desktop: iconutil wrote no icon for ${target}" >&2
+        exit 1
+    fi
+    members=("Rufur.app")
+else
+    cp "${binary}" "${stage}/rufur${exe}"
+    chmod +x "${stage}/rufur${exe}"
+    members=("rufur${exe}")
+fi
+
+cp "${repo_root}/README.md" "${stage}/README.md"
+cp "${repo_root}/LICENSE.md" "${stage}/LICENSE.md"
+members+=(README.md LICENSE.md)
 
 package_file="rufur-${version}-${target}.${archive}"
 package_path="${PWD}/${package_file}"
 rm -f "${package_file}"
 
-members=("rufur${exe}" README.md LICENSE.md)
 case "${archive}" in
     tar.gz)
         tar -czf "${package_path}" -C "${stage}" "${members[@]}"
