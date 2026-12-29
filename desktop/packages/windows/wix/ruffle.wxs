@@ -45,7 +45,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
 
         <StandardDirectory Id="ProgramFiles6432Folder">
             <Directory Id='INSTALLFOLDER' Name='Rufur'>
-                <Component Id='EnsureDirectoryWritable' Guid='372b3408-c431-4f8b-99a4-f5518cb87f9e'>
+                <Component Id='EnsureDirectoryWritable' Guid='70f872c4-91b7-4c86-9fdc-37525cef743e'>
                     <CreateFolder>
                         <util:PermissionEx User="Users" GenericAll="yes"/>
                     </CreateFolder>
@@ -59,7 +59,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
                 </Component>
 
                 <Directory Id='Bin' Name='bin'>
-                    <Component Id='Path' Guid='ABEDD436-5D52-4C25-9FD1-D810A2B66AC1' KeyPath='yes'>
+                    <Component Id='Path' Guid='439d1293-d037-4bc2-9c69-c3a14218f623' KeyPath='yes'>
                         <Environment
                                 Id='PATH'
                                 Name='PATH'
@@ -92,7 +92,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
             </Directory>
         </StandardDirectory>
 
-        <Component Id='Associations' Guid='2216512a-9c76-412f-ba36-08e703a56f25'>
+        <Component Id='Associations' Guid='44348765-30e0-48d9-b65e-9346f36735ce'>
             <!--
                 This creates the Rufur progids and *hints* that Rufur can be associated with them.
                 This may or may not cause Windows to make the association, but more likely makes it ask the user
@@ -121,7 +121,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
             <RegistryValue Root="HKCR" Key=".ruf\OpenWithProgids" Name="Rufur.ruf" Value="" Type="string"/>
         </Component>
 
-        <Component Id='ApplicationInfo' Guid='f7e7c5bb-729c-427e-b913-fd0d2e11a143'>
+        <Component Id='ApplicationInfo' Guid='1d5af0be-6a1e-4835-a3ba-a4c97e6b55ab'>
             <!--
                 Tell windows a few properties about our application, so that it can handle it slightly better in "Open With"
 
