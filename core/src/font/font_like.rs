@@ -304,7 +304,7 @@ pub trait FontLike<'gc> {
         // Positions reported to `glyph_func` stay logical.
         if shape
             && self.font_type().is_device()
-            && chars().any(|(_, c)| arabic_shaping::is_rtl_letter(c))
+            && chars().any(|(_, c)| arabic_shaping::needs_bidi(c, params.paragraph_direction))
         {
             let logical: Vec<(usize, char)> = chars().collect();
             let text_chars: Vec<char> = logical.iter().map(|&(_, c)| c).collect();
@@ -340,7 +340,8 @@ pub trait FontLike<'gc> {
                 c,
                 c,
                 next_char,
-                arabic_shaping::is_dropped_formatting_control(c as u32),
+                arabic_shaping::is_dropped_formatting_control(c as u32)
+                    || arabic_shaping::is_directional_control(c),
                 None,
             );
         }
