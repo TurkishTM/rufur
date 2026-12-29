@@ -768,6 +768,19 @@ impl<'gc> EditText<'gc> {
         self.relayout(context);
     }
 
+    /// Install the text and all its spans together. Replacing an existing
+    /// TextLine with the same text can still change its paragraph level.
+    pub(crate) fn set_fte_content(
+        self,
+        text: FormatSpans,
+        wrap: bool,
+        context: &mut UpdateContext<'gc>,
+    ) {
+        debug_assert!(self.is_fte());
+        self.0.text_spans.replace(text);
+        self.set_word_wrap(wrap, context);
+    }
+
     pub fn is_fte(self) -> bool {
         self.0.is_fte.get()
     }

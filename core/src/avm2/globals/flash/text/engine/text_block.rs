@@ -7,7 +7,9 @@ use crate::avm2::globals::flash::display::display_object::initialize_for_allocat
 use crate::avm2::object::{ContentElementObject, ElementData, VectorObject};
 use crate::avm2::parameters::ParametersExt;
 use crate::avm2::value::Value;
+use crate::config::ParagraphDirection;
 use crate::display_object::{DisplayObject, EditText, TDisplayObject, TextLine};
+use crate::fte::TextLineValidity;
 use crate::fte::{TextBaselineValue, TextLineCreationResultValue, TextRotationValue};
 use crate::html::{FormatSpans, TextFormat, TextSpan};
 use crate::string::{WStr, WString};
@@ -155,9 +157,12 @@ pub fn set_bidi_level<'gc>(
         return Err(make_error_2004(activation, Error2004Type::ArgumentError));
     }
 
-    avm2_stub_setter!(activation, "flash.text.engine.TextBlock", "bidiLevel");
-
-    this.set_bidi_level(value);
+    if this.bidi_level() != value {
+        this.set_bidi_level(value);
+        for line in this.lines() {
+            line.set_validity(TextLineValidity::Invalid, activation.gc());
+        }
+    }
 
     Ok(Value::Undefined)
 }
@@ -512,22 +517,75 @@ pub fn do_create_text_line<'gc>(
 
     let subtext = &text[previous_position..next_position];
 
-    fallback.set_text(subtext, activation.context);
+    let directional = block.bidi_level() != 0
+        || subtext.iter().any(
+            |c| matches!(c,0x0590..=0x08ff | 0x200e..=0x200f | 0x202a..=0x202e | 0x2066..=0x2069),
+        );
+    let next_position = if directional {
+        let direction = if block.bidi_level() % 2 == 1 {
+            ParagraphDirection::Rtl
+        } else {
+            ParagraphDirection::Ltr
+        };
+        let visible = subtext.trim_end_matches(|c: u16| matches!(c, 10 | 13 | 0x2028 | 0x2029));
+        // Measure the first soft line with the original styles. Keep any
+        // hard line terminator in rawTextLength without drawing a glyph.
+        let line_content = |len: usize| {
+            let mut selected = Vec::new();
+            for (start, end, _, span) in spans.iter_spans() {
+                let left = start.max(previous_position);
+                let right = end.min(previous_position + len);
+                if left < right {
+                    let mut part = span.clone();
+                    part.span_length = right - left;
+                    part.direction = Some(direction);
+                    selected.push(part);
+                }
+            }
+            let mut line = FormatSpans::from_str_and_spans(&visible[..len], &selected);
+            line.normalize();
+            line
+        };
+        fallback.set_is_device_font(activation.context, false);
+        fallback.set_fte_content(line_content(visible.len()), true, activation.context);
+        let length = fallback
+            .layout()
+            .lines()
+            .first()
+            .map_or(visible.len(), |l| l.end())
+            .min(visible.len());
+        let used = if length > 0 && length < visible.len() {
+            length
+        } else {
+            visible.len()
+        };
+        fallback.set_fte_content(line_content(used), false, activation.context);
+        let (line_width, line_height) = fallback.measure_text(activation.context);
+        fallback.set_height(activation.context, line_height.to_pixels());
+        fallback.set_y(line_height * line_index as i32);
+        text_line.set_content_width(Some(line_width));
+        if used < visible.len() {
+            previous_position + used
+        } else {
+            next_position
+        }
+    } else {
+        text_line.set_content_width(None);
+        fallback.set_text(subtext, activation.context);
 
-    let format = spans
-        .span(0)
-        .expect("Non-empty text should have at least one span")
-        .get_text_format();
+        let format = spans
+            .span(0)
+            .expect("Non-empty text should have at least one span")
+            .get_text_format();
 
-    apply_format(activation, fallback, format, line_index);
+        apply_format(activation, fallback, format, line_index);
 
-    // FIXME: This needs to use `intrinsic_bounds` to measure the width
-    // of the provided text, and set the width of the EditText to that.
-    // Some games depend on this (e.g. Realm Grinder).
+        next_position
+    };
 
     text_line.set_text_block(Some(block), activation.gc());
     text_line.set_specified_width(width);
-    text_line.set_raw_text_length(subtext.len() as u32);
+    text_line.set_raw_text_length((next_position - previous_position) as u32);
     text_line.set_begin_index(previous_position as u32);
     text_line.set_end_index(next_position as u32);
     text_line.set_line_index(line_index);

@@ -1,0 +1,21 @@
+// Copyright 2026 amrxsv. Licensed under MIT OR Apache-2.0.
+package {
+    import flash.display.Sprite;
+    import flash.text.engine.*;
+
+    public class Test extends Sprite {
+        public function Test() {
+            var s:String = "A \u0628 B A \u0628 B";
+            var format:ElementFormat = new ElementFormat(new FontDescription("TestArabic"), 20);
+            var block:TextBlock = new TextBlock(new TextElement(s, format), null, null, "rotate0", "roman", 1);
+            var first:TextLine = block.createTextLine(null, 65);
+            var last:TextLine = block.createTextLine(first, 65);
+            trace(block.bidiLevel, first.width == first.textWidth, first.specifiedWidth);
+            trace(last != null && last.textBlockBeginIndex == first.rawTextLength);
+            trace(last != null && first.rawTextLength + last.rawTextLength == s.length);
+            trace(block.content.rawText == s);
+            block.bidiLevel = 0;
+            trace(first.validity);
+        }
+    }
+}
