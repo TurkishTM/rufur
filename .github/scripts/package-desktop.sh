@@ -15,8 +15,10 @@
 #   macOS    Rufur.app, README.md, LICENSE.md
 #
 # macOS gets a bundle rather than a bare binary because the name, the
-# identifier and the icon that Finder and LaunchServices show all come from
-# Contents/Info.plist, and the icon comes from Contents/Resources/Rufur.icns.
+# identifier, the version and the icon that Finder and LaunchServices show all
+# come from Contents/Info.plist, and the icon comes from
+# Contents/Resources/Rufur.icns. The version keys are filled in here from
+# VERSION.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -51,17 +53,33 @@ trap 'rm -rf "${stage}"' EXIT
 
 members=()
 if [ "${macos}" = true ]; then
-    if ! command -v iconutil >/dev/null 2>&1; then
-        echo "package-desktop: iconutil is needed to build Rufur.icns for ${target}" >&2
-        exit 1
-    fi
+    for tool in iconutil python3; do
+        if ! command -v "${tool}" >/dev/null 2>&1; then
+            echo "package-desktop: ${tool} is needed to build Rufur.app for ${target}" >&2
+            exit 1
+        fi
+    done
     app="${stage}/Rufur.app"
     mkdir -p "${app}/Contents/MacOS" "${app}/Contents/Resources"
     cp "${binary}" "${app}/Contents/MacOS/rufur"
     chmod +x "${app}/Contents/MacOS/rufur"
     cp "${repo_root}/desktop/packages/macOS/Contents/Info.plist" "${app}/Contents/Info.plist"
+    # The plist in the tree carries no version; the bundle reports VERSION to
+    # Finder and to the About panel through these two keys.
+    python3 - "${app}/Contents/Info.plist" "${version}" <<'PY'
+import plistlib
+import sys
+
+path, version = sys.argv[1], sys.argv[2]
+with open(path, "rb") as handle:
+    info = plistlib.load(handle)
+info["CFBundleShortVersionString"] = version
+info["CFBundleVersion"] = version
+with open(path, "wb") as handle:
+    plistlib.dump(info, handle)
+PY
     iconutil -c icns \
-        "${repo_root}/desktop/assets/Assets.xcassets/RuffleMacIcon.iconset" \
+        "${repo_root}/desktop/assets/Assets.xcassets/RufurMacIcon.iconset" \
         -o "${app}/Contents/Resources/Rufur.icns"
     if [ ! -s "${app}/Contents/Resources/Rufur.icns" ]; then
         echo "package-desktop: iconutil wrote no icon for ${target}" >&2
