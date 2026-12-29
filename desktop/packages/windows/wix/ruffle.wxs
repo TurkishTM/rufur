@@ -15,7 +15,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
     <?include dialog.wxi?>
 
     <!-- Set this to something else to be able to install the msi as a *different* package (e.g. for local testing) -->
-    <?define UpgradeCode = "C6A4BA50-FA08-4B87-9B55-D81A1C730D25"?>
+    <?define UpgradeCode = "6478BBD0-EB7B-4EA5-9800-830E9CDC0948"?>
 
     <?ifdef env.CARGO_BUILD_DIR?>
     <?define CargoBuildDir = "$(env.CARGO_BUILD_DIR)"?>
