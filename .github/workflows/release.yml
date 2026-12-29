@@ -127,11 +127,43 @@ jobs:
           ARCHIVE: ${{ matrix.archive }}
         run: .github/scripts/package-desktop.sh
 
+      # The zip above is the portable build. The MSI is what most Windows users
+      # double-click, and nothing in this workflow built it, so it never shipped.
+      - name: Build the MSI installer
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          # Pinned: WiX 7 refuses to build until its EULA is accepted, and this
+          # image carries .NET 8 and 9, so WiX 6 is the newest that runs as is.
+          dotnet tool install --tool-path .wix-tool wix --version 6.0.2
+          wix="${GITHUB_WORKSPACE}/.wix-tool/wix.exe"
+          "${wix}" extension add -g WixToolset.UI.wixext/6.0.2
+          "${wix}" extension add -g WixToolset.Util.wixext/6.0.2
+          export RUFFLE_VERSION="${VERSION}"
+          export CARGO_BUILD_DIR="${GITHUB_WORKSPACE}/target/${TARGET}/dist"
+          msi="rufur-${VERSION}-${TARGET}.msi"
+          (
+            cd desktop/packages/windows/wix
+            "${wix}" build ruffle.wxs \
+              -ext WixToolset.UI.wixext \
+              -ext WixToolset.Util.wixext \
+              -arch x64 \
+              -pdbtype none \
+              -o "${GITHUB_WORKSPACE}/${msi}"
+          )
+          ls -l "${msi}"
+
       - name: Upload the archive
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}
-          path: ${{ steps.package.outputs.file }}
+          # The Windows job writes the MSI next to the zip; the glob picks up
+          # what the two steps above produced and nothing else.
+          path: rufur-${{ needs.version.outputs.version }}-${{ matrix.target }}.*
           if-no-files-found: error
 
   release:
