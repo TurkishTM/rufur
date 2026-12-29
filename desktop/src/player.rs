@@ -84,6 +84,7 @@ impl From<&GlobalPreferences> for LaunchOptions {
                 },
                 load_behavior: value.cli.load_behavior,
                 letterbox: value.cli.letterbox,
+                text_direction: value.cli.text_direction,
                 spoof_url: value.cli.spoof_url.clone(),
                 referer: value.cli.referer.clone(),
                 cookie: value.cli.cookie.clone(),
@@ -333,6 +334,7 @@ impl ActivePlayer {
             )
             .with_autoplay(true)
             .with_letterbox(opt.player.letterbox.unwrap_or(Letterbox::On))
+            .with_paragraph_direction(opt.player.text_direction.unwrap_or_default())
             .with_max_execution_duration(opt.player.max_execution_duration.unwrap_or(Duration::MAX))
             .with_quality(opt.player.quality.unwrap_or(StageQuality::High))
             .with_align(

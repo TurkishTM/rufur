@@ -2,6 +2,7 @@ use crate::player_ext::PlayerExporterExt;
 use anyhow::Result;
 use clap::Parser;
 use ruffle_core::Player;
+use ruffle_core::config::ParagraphDirection;
 use ruffle_render::quality::StageQuality;
 use ruffle_render_wgpu::clap::{GraphicsBackend, PowerPreference};
 use std::num::NonZeroU32;
@@ -105,6 +106,15 @@ pub struct Opt {
     )]
     pub quality: StageQuality,
 
+    /// Base paragraph direction for right-to-left device text shaping (auto, ltr, rtl).
+    #[clap(
+        long = "text-direction",
+        default_value = "auto",
+        value_parser = parse_text_direction,
+        value_name = "DIRECTION"
+    )]
+    pub text_direction: ParagraphDirection,
+
     /// Force the main timeline to play, bypassing "Click to Play" buttons and similar restrictions.
     /// This can help automate playback in some SWFs, but may break or alter content that expects user interaction.
     /// Use with caution: enabling this may cause some movies to behave incorrectly.
@@ -132,4 +142,9 @@ fn parse_quality(s: &str) -> Result<StageQuality, String> {
     StageQuality::from_str(&s.to_ascii_lowercase()).map_err(|_| {
         format!("unknown quality: {s} (expected one of low, medium, high, best, 8x8, 8x8linear, 16x16, 16x16linear)")
     })
+}
+
+fn parse_text_direction(s: &str) -> Result<ParagraphDirection, String> {
+    ParagraphDirection::from_str(&s.to_ascii_lowercase())
+        .map_err(|_| format!("unknown text direction: {s} (expected one of auto, ltr, rtl)"))
 }

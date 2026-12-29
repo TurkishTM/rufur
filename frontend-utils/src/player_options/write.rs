@@ -1,7 +1,10 @@
 use std::time::Duration;
 
 use crate::{parse::DocumentHolder, player_options::PlayerOptions};
-use ruffle_core::{LoadBehavior, PlayerRuntime, StageAlign, StageScaleMode, config::Letterbox};
+use ruffle_core::{
+    LoadBehavior, PlayerRuntime, StageAlign, StageScaleMode,
+    config::{Letterbox, ParagraphDirection},
+};
 use ruffle_render::quality::StageQuality;
 use toml_edit::value;
 use url::Url;
@@ -155,6 +158,18 @@ impl<'a> PlayerOptionsWriter<'a> {
         })
     }
 
+    pub fn set_text_direction(&mut self, text_direction: Option<ParagraphDirection>) {
+        self.0.edit(|options, toml_document| {
+            if let Some(text_direction) = text_direction {
+                toml_document["text_direction"] = value(text_direction.to_string());
+            } else {
+                toml_document.remove("text_direction");
+            }
+
+            options.text_direction = text_direction;
+        })
+    }
+
     pub fn set_spoof_url(&mut self, spoof_url: Option<Url>) {
         self.0.edit(|options, toml_document| {
             if let Some(spoof_url) = &spoof_url {
@@ -232,6 +247,7 @@ pub fn write_player_options(writer: &mut PlayerOptionsWriter, options: &PlayerOp
     writer.set_upgrade_to_https(options.upgrade_to_https);
     writer.set_load_behavior(options.load_behavior);
     writer.set_letterbox(options.letterbox);
+    writer.set_text_direction(options.text_direction);
     writer.set_spoof_url(options.spoof_url.clone());
     writer.set_player_version(options.player_version);
     writer.set_player_runtime(options.player_runtime);
@@ -660,6 +676,26 @@ mod tests {
         test(
             "mock_external_interface = false\n",
             |writer| writer.set_dummy_external_interface(None),
+            "",
+        );
+    }
+
+    #[test]
+    fn text_direction() {
+        test(
+            "",
+            |writer: &mut PlayerOptionsWriter<'_>| {
+                writer.set_text_direction(Some(ParagraphDirection::Rtl))
+            },
+            "text_direction = \"rtl\"\n",
+        );
+    }
+
+    #[test]
+    fn text_direction_remove() {
+        test(
+            "text_direction = \"rtl\"\n",
+            |writer| writer.set_text_direction(None),
             "",
         );
     }

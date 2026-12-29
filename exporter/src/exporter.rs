@@ -7,6 +7,7 @@ use image::RgbaImage;
 use ruffle_core::Player;
 use ruffle_core::PlayerBuilder;
 use ruffle_core::backend::locale::DeterministicLocaleBackend;
+use ruffle_core::config::ParagraphDirection;
 use ruffle_core::limits::ExecutionLimit;
 use ruffle_core::tag_utils::movie_from_path;
 use ruffle_render_wgpu::backend::{
@@ -32,6 +33,7 @@ pub struct Exporter {
     frames: FrameSelection,
     force_play: bool,
     quality: StageQuality,
+    text_direction: ParagraphDirection,
 }
 
 impl Exporter {
@@ -55,6 +57,7 @@ impl Exporter {
             frames: opt.frames,
             force_play: opt.force_play,
             quality: opt.quality,
+            text_direction: opt.text_direction,
         })
     }
 
@@ -84,6 +87,7 @@ impl Exporter {
             )
             .with_locale(DeterministicLocaleBackend::default())
             .with_quality(self.quality)
+            .with_paragraph_direction(self.text_direction)
             .with_movie(movie)
             .with_viewport_dimensions(width, height, self.size.scale)
             .build();

@@ -1,3 +1,4 @@
+use crate::config::ParagraphDirection;
 use crate::context::{RenderContext, UpdateContext};
 use crate::font::{DefaultFont, Font, FontType};
 use gc_arena::Mutation;
@@ -30,6 +31,9 @@ pub trait LayoutContext<'gc> {
         is_bold: bool,
         is_italic: bool,
     ) -> Vec<Font<'gc>>;
+
+    /// Returns the base paragraph direction configured on the player.
+    fn paragraph_direction(&self) -> ParagraphDirection;
 }
 
 impl<'gc> LayoutContext<'gc> for UpdateContext<'gc> {
@@ -81,6 +85,10 @@ impl<'gc> LayoutContext<'gc> for UpdateContext<'gc> {
             self.gc_context,
         )
     }
+
+    fn paragraph_direction(&self) -> ParagraphDirection {
+        self.stage.paragraph_direction()
+    }
 }
 
 impl<'gc> LayoutContext<'gc> for RenderContext<'_, 'gc> {
@@ -131,5 +139,9 @@ impl<'gc> LayoutContext<'gc> for RenderContext<'_, 'gc> {
             self.renderer,
             self.gc_context,
         )
+    }
+
+    fn paragraph_direction(&self) -> ParagraphDirection {
+        self.stage.paragraph_direction()
     }
 }

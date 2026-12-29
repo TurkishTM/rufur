@@ -4,7 +4,7 @@ pub use read::read_player_options;
 pub use write::PlayerOptionsWriter;
 pub use write::write_player_options;
 
-use ruffle_core::config::Letterbox;
+use ruffle_core::config::{Letterbox, ParagraphDirection};
 use ruffle_core::{LoadBehavior, PlayerRuntime, StageAlign, StageScaleMode};
 use ruffle_render::quality::StageQuality;
 use std::time::Duration;
@@ -23,6 +23,7 @@ pub struct PlayerOptions {
     pub upgrade_to_https: Option<bool>,
     pub load_behavior: Option<LoadBehavior>,
     pub letterbox: Option<Letterbox>,
+    pub text_direction: Option<ParagraphDirection>,
     pub spoof_url: Option<Url>,
     pub referer: Option<Url>,
     pub cookie: Option<String>,
@@ -48,6 +49,7 @@ impl PlayerOptions {
             upgrade_to_https: self.upgrade_to_https.or(other.upgrade_to_https),
             load_behavior: self.load_behavior.or(other.load_behavior),
             letterbox: self.letterbox.or(other.letterbox),
+            text_direction: self.text_direction.or(other.text_direction),
             spoof_url: self.spoof_url.clone().or_else(|| other.spoof_url.clone()),
             referer: self.referer.clone().or_else(|| other.referer.clone()),
             cookie: self.cookie.clone().or_else(|| other.cookie.clone()),

@@ -54,6 +54,9 @@ pub fn read_player_options<'a>(
     // Letterbox
     result.letterbox = table.parse_from_str(cx, "letterbox");
 
+    // Text direction
+    result.text_direction = table.parse_from_str(cx, "text_direction");
+
     // Spoof Url
     result.spoof_url = table.parse_from_str(cx, "spoof_url");
 
@@ -76,7 +79,7 @@ pub fn read_player_options<'a>(
 mod tests {
     use super::*;
     use crate::parse::{DocumentHolder, ParseDetails, ParseWarning};
-    use ruffle_core::config::Letterbox;
+    use ruffle_core::config::{Letterbox, ParagraphDirection};
     use ruffle_core::{LoadBehavior, PlayerRuntime, StageAlign, StageScaleMode};
     use ruffle_render::quality::StageQuality;
     use toml_edit::DocumentMut;
@@ -735,5 +738,61 @@ mod tests {
             result.values()
         );
         assert_eq!(Vec::<ParseWarning>::new(), result.warnings);
+    }
+
+    #[test]
+    fn text_direction() {
+        let result = read("text_direction = true");
+        assert_eq!(&PlayerOptions::default(), result.values());
+        assert_eq!(
+            vec![ParseWarning::UnexpectedType {
+                expected: "string",
+                actual: "boolean",
+                path: "text_direction".to_string()
+            }],
+            result.warnings
+        );
+
+        let result = read("text_direction = \"invalid\"");
+        assert_eq!(&PlayerOptions::default(), result.values());
+        assert_eq!(
+            vec![ParseWarning::UnsupportedValue {
+                value: "invalid".to_string(),
+                path: "text_direction".to_string(),
+            }],
+            result.warnings
+        );
+
+        fn assert_variant(variant: &str, text_direction: ParagraphDirection) {
+            let result = read(&format!("text_direction = \"{variant}\""));
+            assert_eq!(
+                &PlayerOptions {
+                    text_direction: Some(text_direction),
+                    ..Default::default()
+                },
+                result.values()
+            );
+            assert_eq!(Vec::<ParseWarning>::new(), result.warnings);
+
+            let variant = variant.to_ascii_uppercase();
+            let result = read(&format!("text_direction = \"{variant}\""));
+            assert_eq!(
+                &PlayerOptions {
+                    text_direction: None,
+                    ..Default::default()
+                },
+                result.values()
+            );
+            assert_eq!(
+                vec![ParseWarning::UnsupportedValue {
+                    value: variant,
+                    path: "text_direction".to_string()
+                }],
+                result.warnings
+            );
+        }
+        assert_variant("auto", ParagraphDirection::Auto);
+        assert_variant("ltr", ParagraphDirection::Ltr);
+        assert_variant("rtl", ParagraphDirection::Rtl);
     }
 }
