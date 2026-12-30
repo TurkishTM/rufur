@@ -16,6 +16,17 @@ package {
             trace(block.content.rawText == s);
             block.bidiLevel = 0;
             trace(first.validity);
+
+            // Each face must contribute its own advance. TestFontA advances
+            // one em per 'a', TestArabic advances half an em per beh.
+            var parts:Vector.<ContentElement> = new <ContentElement>[
+                new TextElement("a", new ElementFormat(new FontDescription("TestFontA"), 12)),
+                new TextElement("\u0628", format),
+                new TextElement("a", new ElementFormat(new FontDescription("TestFontA"), 16))
+            ];
+            var mixed:TextBlock = new TextBlock(new GroupElement(parts), null, null, "rotate0", "roman", 1);
+            var line:TextLine = mixed.createTextLine(null, 200);
+            trace("mixed", line.rawTextLength, line.width, line.specifiedWidth);
         }
     }
 }

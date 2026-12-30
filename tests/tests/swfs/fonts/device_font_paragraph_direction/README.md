@@ -7,6 +7,10 @@ actual width, and the second should continue where the first ended.
 The original text stays intact, including all eleven UTF-16 units.
 Changing bidiLevel invalidates the line.
 
+The final line uses TestFontA from the sibling device font glyph fallback
+fixture for two Latin letters and TestArabic for beh. The advances are
+12, 10 and 16 px, giving a 38 px line inside a 200 px composition width.
+
 No output was checked against Adobe Flash Player. These assertions use
 the TextBlock and TextLine API contracts. The font is a copy of the
 sibling Arabic shaping fixture. Regenerate it with fonttools.
