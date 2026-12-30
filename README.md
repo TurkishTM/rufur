@@ -67,13 +67,18 @@ None of them is an upstream fix carried here.
 
 What works today.
 Device-font Arabic is shaped and drawn in reading order, the caret follows it, control characters are dropped without breaking a word, and a colour change no longer separates joined letters.
+Device text honours Unicode direction controls, including isolates and overrides (#69).
+Use an isolate to keep an inline name or product code from changing the order of surrounding text.
+An input containing Arabic presentation forms bypasses reordering, including explicit controls and forced direction.
 The desktop interface in Arabic is laid out right to left, including dialog layout, nested bracketed groups and lone marks.
 
 What does not work yet.
 Text drawn from a font embedded in the SWF is not shaped: it is drawn in logical order, which is what upstream does, and the caret is the only part of that path that has been fixed.
 Marks are not placed: the verifier from #85 checks that a font's anchors resolve, and drawing still puts a diacritic at the base letter's pen position (#68, #81).
-A classic TextField takes its paragraph direction from the first strong character in the text and offers no way to set it (#82).
-Explicit direction controls are not implemented (#69).
+A classic TextField takes its default paragraph direction from the first strong character outside isolates (#82).
+There is no per-field direction attribute.
+The desktop option `--text-direction rtl` or `--text-direction ltr` overrides the base direction for the whole player.
+Use `--text-direction auto` to keep automatic direction.
 Hebrew text has the bracket defect that Arabic had before #64 (#56), and a single interface string that mixes directions can still place one run wrongly, which `desktop/src/gui/BIDI.md` records in full.
 
 Known broken, found by the fork's own testing and not yet fixed.
