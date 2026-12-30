@@ -7,9 +7,14 @@ actual width, and the second should continue where the first ended.
 The original text stays intact, including all eleven UTF-16 units.
 Changing bidiLevel invalidates the line.
 
-The final line uses TestFontA from the sibling device font glyph fallback
+The mixed line uses TestFontA from the sibling device font glyph fallback
 fixture for two Latin letters and TestArabic for beh. The advances are
 12, 10 and 16 px, giving a 38 px line inside a 200 px composition width.
+
+The default-level paragraph begins with beh. After the first soft break,
+only Latin text remains. The second line must still have a measured width
+and leave content for a third TextLine at the correct UTF-16 offset.
+The hard-break case checks the UTF-16 offsets across CRLF and U+2028.
 
 No output was checked against Adobe Flash Player. These assertions use
 the TextBlock and TextLine API contracts. The font is a copy of the

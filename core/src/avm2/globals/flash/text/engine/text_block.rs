@@ -517,9 +517,14 @@ pub fn do_create_text_line<'gc>(
 
     let subtext = &text[previous_position..next_position];
 
+    // A soft break can leave a Latin-only tail. Keep using the same
+    // composer until the next hard break, even at the default level.
+    let paragraph_start = text[..previous_position]
+        .rfind(is_line_break)
+        .map_or(0, |pos| pos + 1);
     let directional = block.bidi_level() != 0
-        || subtext.iter().any(
-            |c| matches!(c,0x0590..=0x08ff | 0x200e..=0x200f | 0x202a..=0x202e | 0x2066..=0x2069),
+        || text[paragraph_start..next_position].iter().any(
+            |c| matches!(c, 0x0590..=0x08ff | 0x200e..=0x200f | 0x202a..=0x202e | 0x2066..=0x2069),
         );
     let next_position = if directional {
         let direction = if block.bidi_level() % 2 == 1 {
@@ -527,7 +532,7 @@ pub fn do_create_text_line<'gc>(
         } else {
             ParagraphDirection::Ltr
         };
-        let visible = subtext.trim_end_matches(|c: u16| matches!(c, 10 | 13 | 0x2028 | 0x2029));
+        let visible = subtext.trim_end_matches(is_line_break);
         // Measure the first soft line with the original styles. Keep any
         // hard line terminator in rawTextLength without drawing a glyph.
         let line_content = |len: usize| {
@@ -677,11 +682,15 @@ fn handle_content_element(
     Ok(())
 }
 
+fn is_line_break(ch: u16) -> bool {
+    matches!(ch, 0x0A | 0x0D | 0x2028 | 0x2029)
+}
+
 fn next_line_break(text: &WStr, start: usize) -> usize {
     let remaining_text = &text[start..];
     let len = remaining_text
         .iter()
-        .position(|ch| matches!(ch, 0x0A | 0x0D | 0x2028 | 0x2029))
+        .position(is_line_break)
         // Include the separator.
         .map(|pos| {
             if remaining_text.get(pos) == Some(0x0D) && remaining_text.get(pos + 1) == Some(0x0A) {

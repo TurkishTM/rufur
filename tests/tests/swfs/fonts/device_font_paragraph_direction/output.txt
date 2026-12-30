@@ -4,3 +4,5 @@ true
 true
 invalid
 mixed 3 38 200
+continued true true
+breaks 3 3 3 6 1

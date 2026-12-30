@@ -27,6 +27,23 @@ package {
             var mixed:TextBlock = new TextBlock(new GroupElement(parts), null, null, "rotate0", "roman", 1);
             var line:TextLine = mixed.createTextLine(null, 200);
             trace("mixed", line.rawTextLength, line.width, line.specifiedWidth);
+
+            // A soft break after the only Arabic letter leaves a Latin tail.
+            var tail:String = "\u0628 AB AB AB AB AB AB";
+            block = new TextBlock(new TextElement(tail, format));
+            first = block.createTextLine(null, 65);
+            var second:TextLine = block.createTextLine(first, 65);
+            var third:TextLine = block.createTextLine(second, 65);
+            trace("continued", second.width == second.textWidth, third != null &&
+                third.textBlockBeginIndex == first.rawTextLength + second.rawTextLength);
+
+            // CRLF and the Unicode line separator both start a fresh line.
+            block = new TextBlock(new TextElement("\u0628\r\nAB\u2028\u0628", format));
+            first = block.createTextLine(null, 65);
+            second = block.createTextLine(first, 65);
+            third = block.createTextLine(second, 65);
+            trace("breaks", first.rawTextLength, second.textBlockBeginIndex,
+                second.rawTextLength, third.textBlockBeginIndex, third.rawTextLength);
         }
     }
 }
