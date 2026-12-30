@@ -14,7 +14,9 @@ package {
             t.width = width;
             t.height = 52;
             t.embedFonts = embedded;
-            t.defaultTextFormat = new TextFormat(embedded ? "ControlTest" : "Arial", size, 0x183553);
+            var format:TextFormat = new TextFormat(embedded ? "ControlTest" : "Arial", size, 0x183553);
+            format.kerning = embedded;
+            t.defaultTextFormat = format;
             t.text = s;
             addChild(t);
             return t;
@@ -41,6 +43,8 @@ package {
                 field(580, y + 9, 60, String(t.length));
                 trace(labels[i], widthText, t.length, t.text == s);
             }
+            // Two visible letters still get the font's 10 px pair adjustment.
+            trace("Visible pair", field(0, 500, 180, "\u0628\u062A", 40, true).textWidth);
         }
     }
 }

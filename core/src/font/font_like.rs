@@ -232,7 +232,10 @@ pub trait FontLike<'gc> {
                 let scale = params.height.get() as f32 / resolution.font.scale();
                 let mut advance = glyph.advance();
                 if kerning_enabled {
+                    // In unshaped text the next slot can still contain a dropped control.
+                    // Its pair adjustment would otherwise widen or shrink this glyph.
                     let kerning = next_char
+                        .filter(|&ch| !arabic_shaping::is_dropped_formatting_control(ch as u32))
                         .map(|ch| self.get_kerning_offset(c, ch))
                         .unwrap_or_default();
                     advance += kerning;

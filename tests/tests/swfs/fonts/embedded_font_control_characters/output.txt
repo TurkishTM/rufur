@@ -5,3 +5,4 @@ U+200D   ZWJ 90 px 4 true
 U+200E   LRM 90 px 4 true
 U+200F   RLM 90 px 4 true
 U+FEFF   BOM 90 px 4 true
+Visible pair 70

@@ -37,9 +37,15 @@ for (const _ of codes.slice(3)) glyphs.push(shape([[320,-768,128,960]]));
 let offset = 2 * (codes.length + 1);
 const offsets = glyphs.flatMap(g => {const here=offset; offset+=g.length; return u16(here)});
 const bounds = bytes(bits(12,5)+[0,768,-768,192].map(n=>bits(n,12)).join(""));
+// Pair beh with teh and each control. 256 units at 40 px adds 10 px.
+const pairs = codes.slice(2);
 const font = [...u16(1),0x84,0,name.length,...name,...u16(codes.length),...offsets,...u16(offset),
     ...glyphs.flat(),...codes.flatMap(u16),...u16(800),...u16(200),...u16(0),
-    ...codes.flatMap(() => u16(768)),...codes.flatMap(() => bounds),...u16(0)];
+    ...codes.flatMap(() => u16(768)),...codes.flatMap(() => bounds),...u16(pairs.length),
+    ...pairs.flatMap(right => [0x628, right, 256].flatMap(u16))];
 const tag = Buffer.from([...u16((48<<6)|63),...u32(font.length),...font]);
-const out = Buffer.concat([Buffer.from([70,87,83,raw[3],...u32(8+body.length+tag.length)]),body.subarray(0,pos),tag,body.subarray(pos)]);
+// ASC stops after ShowFrame. Count the SWF End tag in FileLength too.
+const end = Buffer.from(u16(0));
+const header = Buffer.from([70,87,83,raw[3],...u32(8+body.length+tag.length+end.length)]);
+const out = Buffer.concat([header,body.subarray(0,pos),tag,body.subarray(pos),end]);
 writeFileSync(new URL("./EmbeddedHidden.swf",import.meta.url), out);

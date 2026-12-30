@@ -16,8 +16,24 @@ and keep their four characters. The None row has no control between its letters,
 so it measures 90 px with three. Before that change the six control rows measured
 120 px: the extra 30 px is the test glyph's advance.
 
+The font also adds 256 units (10 px) between beh and each control. If the
+control is hidden but still affects the preceding glyph's advance, those
+rows measure 100 px. The final trace checks that the same adjustment still
+applies to the visible beh and teh pair (60 px plus 10 px).
+
 The width is what this test pins. A drawn-string assertion would pass while the
 width drifted, which is exactly how the bug arrived.
+
+Run the regression from the repository root.
+
+```sh
+cargo test --locked -p tests --test tests fonts/embedded_font_control_characters
+```
+
+For a visual check, open `test.swf` in the desktop player.
+Compare each control row with the first row.
+The letters should line up and the width should stay at 90 px even though
+the length changes from three to four.
 
 Hidden.as and mkHidden.mjs are Copyright 2026 amrxsv and Rufur contributors, under the
 same dual MIT OR Apache-2.0 licence as the rest of the repository. Fixture and font
@@ -30,7 +46,7 @@ and copy EmbeddedHidden.swf to test.swf.
 
 ```sh
 dir=tests/tests/swfs/fonts/embedded_font_control_characters
-java -jar tools/asc/asc.jar -AS3 -import "$PLAYERGLOBAL_IMPORT" -swf Hidden,640,480,24 "$dir/Hidden.as"
+java -jar tools/asc/asc.jar -AS3 -import "$PLAYERGLOBAL_IMPORT" -swf Hidden,660,485,24 "$dir/Hidden.as"
 node "$dir/mkHidden.mjs"
 cp "$dir/EmbeddedHidden.swf" "$dir/test.swf"
 ```
