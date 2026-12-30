@@ -737,6 +737,21 @@ pub(super) fn needs_bidi(c: char, direction: ParagraphDirection) -> bool {
     direction == ParagraphDirection::Rtl || is_rtl_letter(c) || is_directional_control(c)
 }
 
+/// Whether two pieces of text that meet at a style boundary have to be laid out as one run.
+///
+/// The drawing path reverses and reorders each run on its own, so a split between two runs only
+/// comes out in the order the unsplit text gives when the direction is forced, or when at least
+/// one side of the boundary is a right-to-left letter. Digits, spaces and Latin have no direction
+/// of their own: "09 " followed by "AB" in a right-to-left field would otherwise draw " 09AB"
+/// where the unsplit text draws "AB 09".
+pub(crate) fn spans_share_run(
+    _direction: ParagraphDirection,
+    before: Option<char>,
+    after: Option<char>,
+) -> bool {
+    before.is_some_and(is_rtl_letter) && after.is_some_and(is_rtl_letter)
+}
+
 /// Resolve the bidi level of each cluster: the paragraph direction from `direction` (or the first
 /// strong character when [`ParagraphDirection::Auto`]), then W1-W7, N0-N2, I1-I2 and L1 in that
 /// order. An odd level is drawn right to left.
@@ -1589,5 +1604,88 @@ mod tests {
             [12, 11, 10, 9, 8, 7, 5, 4, 3, 1, 0]
         );
         assert_eq!(visible("123 ABC.", Rtl), [7, 4, 5, 6, 3, 0, 1, 2]);
+    }
+
+    #[test]
+    fn a_mark_after_a_bidi_control_is_still_drawn() {
+        // U+064E follows RLO, so clusters() puts it in the control's cluster. The control draws
+        // nothing, but the mark still does.
+        let chars: Vec<char> = "\u{628}\u{202e}\u{64e}\u{62a}\u{202c}".chars().collect();
+        let display = shape_for_display(&chars).unwrap();
+        assert_eq!(
+            display.glyph_chars,
+            vec![
+                Some('\u{fe91}'),
+                None,
+                Some('\u{64e}'),
+                Some('\u{fe96}'),
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn a_style_split_does_not_break_forced_rtl_order() {
+        // "09 " and "AB" as two styled pieces of one right-to-left field: each piece ordered on
+        // its own draws " 09AB", the unsplit text draws "AB 09".
+        let (rtl, auto) = (ParagraphDirection::Rtl, ParagraphDirection::Auto);
+        assert!(spans_share_run(rtl, Some(' '), Some('A')));
+        assert!(spans_share_run(rtl, Some('9'), Some('A')));
+        // Automatic direction keeps the old behaviour between two sides that are not right-to-left.
+        assert!(!spans_share_run(auto, Some(' '), Some('A')));
+        assert!(!spans_share_run(auto, Some('9'), Some('9')));
+        // One right-to-left side is enough: the pieces are one run.
+        assert!(spans_share_run(auto, Some('\u{628}'), Some('A')));
+        assert!(spans_share_run(auto, Some('A'), Some('\u{628}')));
+    }
+
+    #[test]
+    fn a_mirrored_character_takes_its_unicode_partner() {
+        assert_eq!(mirror('('), Some(')'));
+        assert_eq!(mirror('\u{ff08}'), Some('\u{ff09}'));
+        assert_eq!(mirror('\u{ff09}'), Some('\u{ff08}'));
+        assert_eq!(mirror('\u{2039}'), Some('\u{203a}'));
+        assert_eq!(mirror('a'), None);
+    }
+
+    #[test]
+    fn fullwidth_parentheses_face_outwards_under_forced_rtl() {
+        // Latin-only text enters shaping when the direction is forced, so its brackets mirror
+        // (L4). They must still face outwards, as the unsplit text does.
+        let chars: Vec<char> = "\u{ff08}ABC\u{ff09}".chars().collect();
+        let display = shape_for_display_with_direction(&chars, ParagraphDirection::Rtl).unwrap();
+        assert_eq!(display.visual_order, vec![4, 1, 2, 3, 0]);
+        // Each bracket is drawn mirrored, and the reversal puts the opening one on the right.
+        assert_eq!(display.glyph_chars[0], Some('\u{ff09}'));
+        assert_eq!(display.glyph_chars[4], Some('\u{ff08}'));
+        let drawn: String = display
+            .visual_order
+            .iter()
+            .filter_map(|&i| display.glyph_chars[i])
+            .collect();
+        assert_eq!(drawn, "\u{ff08}ABC\u{ff09}");
+    }
+
+    #[test]
+    fn a_paired_bracket_knows_which_side_opens_it() {
+        // BidiBrackets.txt carries the direction and the mirroring pair does not, so a row with the
+        // two sides swapped still mirrors correctly and quietly drops the closer out of the run.
+        let pairs = [
+            ('(', ')'),
+            ('\u{ff08}', '\u{ff09}'),
+            ('\u{298f}', '\u{298e}'),
+        ];
+        for (open, close) in pairs {
+            assert_eq!(bracket_partner(open), Some((true, close)));
+            assert_eq!(bracket_partner(close), Some((false, open)));
+        }
+        // "אב ⦏גד⦎" in a left-to-right paragraph: the closer stays in the right-to-left run.
+        assert_eq!(
+            levels_with(
+                "\u{5d0}\u{5d1} \u{298f}\u{5d2}\u{5d3}\u{298e}",
+                ParagraphDirection::Ltr
+            ),
+            vec![1, 1, 1, 1, 1, 1, 1]
+        );
     }
 }

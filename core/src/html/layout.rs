@@ -156,11 +156,7 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
 
     fn lay_out_spans(&mut self, fs: &'a FormatSpans) {
         let text = fs.displayed_text();
-        let is_rtl = |i| {
-            text.get(i)
-                .and_then(|c| char::from_u32(u32::from(c)))
-                .is_some_and(arabic_shaping::is_rtl_letter)
-        };
+        let char_at = |i| text.get(i).and_then(|c| char::from_u32(u32::from(c)));
         let mut spans = fs.iter_spans().peekable();
         while let Some((start, mut end, _, span)) = spans.next() {
             // A colour boundary inside a device-font word must not split its
@@ -170,8 +166,11 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
                 while let Some(&(next_start, next_end, _, next)) = spans.peek() {
                     if end == start
                         || next_start == next_end
-                        || !is_rtl(end - 1)
-                        || !is_rtl(next_start)
+                        || !arabic_shaping::spans_share_run(
+                            self.paragraph_direction,
+                            char_at(end - 1),
+                            char_at(next_start),
+                        )
                         || !span.same_layout(next)
                     {
                         break;
