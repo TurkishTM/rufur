@@ -102,6 +102,13 @@ cargo run --release --package=ruffle_desktop -- path/to/file.swf
 
 The tests, the lints and the other checks CI runs are listed in [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Installing on Linux
+
+The Linux archive holds the player, the `rs.rufur.Rufur.desktop` file and the icon, and nothing installs them for you.
+Extract it and move `rufur` to `~/.local/bin`.
+Copy `rs.rufur.Rufur.desktop` into `~/.local/share/applications` and `rs.rufur.Rufur.svg` into `~/.local/share/icons/hicolor/scalable/apps`.
+It needs the system libraries listed in the [Ruffle wiki](https://github.com/ruffle-rs/ruffle/wiki) and a Vulkan driver, and it is built against glibc 2.39, so older distributions will not run it.
+
 ## The documents
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) - the gate every change passes before it lands.
