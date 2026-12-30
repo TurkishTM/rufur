@@ -206,8 +206,7 @@ pub trait FontLike<'gc> {
         //    presentation form when Arabic text is shaped for display.
         //  - `original` is the text's own character, used if the font has no glyph for `c`.
         //  - `absorbed` marks a character that takes no space and draws nothing: either one merged
-        //    into its neighbour (lam-alef ligature) or one of the six control characters the
-        //    shaping pass already drops (U+200B, U+200C, U+200D, U+200E, U+200F, U+FEFF).
+        //    into its neighbour (lam-alef ligature) or a dropped formatting control.
         let mut step = |pos: usize,
                         c: char,
                         original: char,
@@ -235,7 +234,7 @@ pub trait FontLike<'gc> {
                     // In unshaped text the next slot can still contain a dropped control.
                     // Its pair adjustment would otherwise widen or shrink this glyph.
                     let kerning = next_char
-                        .filter(|&ch| !arabic_shaping::is_dropped_formatting_control(ch as u32))
+                        .filter(|&ch| !arabic_shaping::is_dropped_formatting_control(ch))
                         .map(|ch| self.get_kerning_offset(c, ch))
                         .unwrap_or_default();
                     advance += kerning;
@@ -304,7 +303,7 @@ pub trait FontLike<'gc> {
         // Positions reported to `glyph_func` stay logical.
         if shape
             && self.font_type().is_device()
-            && chars().any(|(_, c)| arabic_shaping::is_rtl_letter(c))
+            && chars().any(|(_, c)| arabic_shaping::needs_bidi(c, params.paragraph_direction))
         {
             let logical: Vec<(usize, char)> = chars().collect();
             let text_chars: Vec<char> = logical.iter().map(|&(_, c)| c).collect();
@@ -340,7 +339,7 @@ pub trait FontLike<'gc> {
                 c,
                 c,
                 next_char,
-                arabic_shaping::is_dropped_formatting_control(c as u32),
+                arabic_shaping::is_dropped_formatting_control(c),
                 None,
             );
         }

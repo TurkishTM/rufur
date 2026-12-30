@@ -32,7 +32,7 @@ const glyphs = [
 ];
 const name = Buffer.from("ControlTest\0");
 // Give the controls a visible bar and nonzero advance so a glyph lookup is observable.
-const codes = [0x627, 0x628, 0x62a, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0xfeff];
+const codes = [0x627, 0x628, 0x62a, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202e, 0x2066, 0xfeff];
 for (const _ of codes.slice(3)) glyphs.push(shape([[320,-768,128,960]]));
 let offset = 2 * (codes.length + 1);
 const offsets = glyphs.flatMap(g => {const here=offset; offset+=g.length; return u16(here)});

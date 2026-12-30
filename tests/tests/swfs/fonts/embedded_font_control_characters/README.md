@@ -4,14 +4,14 @@
 
 Arabic text set in an embedded font does not enter the shaping path, so every
 character reaches the font, including the formatting controls. This movie's
-DefineFont2 carries a deliberately visible glyph for each of the six controls
-(U+200B, U+200C, U+200D, U+200E, U+200F, U+FEFF), so a control that is drawn
+DefineFont2 carries a deliberately visible glyph for each of eight controls
+(U+200B, U+200C, U+200D, U+200E, U+200F, U+FEFF, U+202E, U+2066), so a control that is drawn
 shows up twice: in the drawn text and in the measured width.
 
 Each row sets the same three letters, ب + control + ات, at 40 px in that font
 and traces the field's width, its length and whether its text is unchanged.
 With the control taking the empty glyph and zero advance that the shaped path
-already gives a character with no glyph, the six control rows each measure 90 px
+already gives a character with no glyph, the eight control rows each measure 90 px
 and keep their four characters. The None row has no control between its letters,
 so it measures 90 px with three. Before that change the six control rows measured
 120 px: the extra 30 px is the test glyph's advance.
