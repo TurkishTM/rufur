@@ -36,11 +36,10 @@ const BOM: u32 = 0xFEFF;
 const LRM: u32 = 0x200E;
 const RLM: u32 = 0x200F;
 
-/// The six formatting controls the shaping pass drops: U+200B, U+200C, U+200D, U+200E, U+200F
-/// and U+FEFF. Explicit bidi embeddings and overrides (U+202A to U+202E, U+2066 to U+2069), the
-/// Arabic letter mark (U+061C) and the soft hyphen (U+00AD) are outside this set.
-pub(crate) fn is_dropped_formatting_control(c: u32) -> bool {
-    matches!(c, ZWSP | ZWNJ | ZWJ | BOM | LRM | RLM)
+/// Controls with zero ink and advance. They also cannot form kerning pairs.
+/// Keep the soft hyphen (U+00AD) visible when the font provides it.
+pub(super) fn is_dropped_formatting_control(c: char) -> bool {
+    matches!(c as u32, ZWSP | ZWNJ | ZWJ | BOM) || is_directional_control(c)
 }
 
 /// Whether a character is a Unicode control (Cc) or format character (Cf).
@@ -654,7 +653,7 @@ fn join_kind(text: &[char], c: &Cluster) -> Join {
     if cp == ZWJ {
         return Join::Dual;
     }
-    if is_dropped_formatting_control(cp) || is_directional_control(text[c.idx[0]]) {
+    if is_dropped_formatting_control(text[c.idx[0]]) {
         return Join::Transparent;
     }
     find_joining(cp).unwrap_or(Join::None)
@@ -691,7 +690,7 @@ fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<ch
         let kind = join_kind(text, c);
         let base = c.idx[0];
         let o = text[base] as u32;
-        if is_directional_control(text[base]) || is_dropped_formatting_control(o) {
+        if is_dropped_formatting_control(text[base]) {
             for &i in &c.idx {
                 glyph_chars[i] = None;
             }
@@ -985,7 +984,9 @@ fn draw_order(
 }
 
 /// Shape `text` for left-to-right drawing using `direction` as the base paragraph direction for
-/// every paragraph. Leaves already shaped text and ordinary LTR text alone.
+/// every paragraph. Leaves ordinary LTR text alone unless forced RTL is requested.
+/// If any presentation form is present, return None for the whole input. Neither
+/// forced direction nor control-based reordering applies to that pre-shaped text.
 pub fn shape_for_display_with_direction(
     text: &[char],
     direction: ParagraphDirection,

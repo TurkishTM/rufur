@@ -28,10 +28,10 @@ package {
             field(245, 63, 190, "Text at 40 px");
             field(455, 63, 90, "Width");
             field(565, 63, 100, "Length");
-            var controls:Array = ["", "\u200B", "\u200C", "\u200D", "\u200E", "\u200F", "\uFEFF"];
-            var labels:Array = ["None", "U+200B   ZWSP", "U+200C   ZWNJ", "U+200D   ZWJ", "U+200E   LRM", "U+200F   RLM", "U+FEFF   BOM"];
+            var controls:Array = ["", "\u200B", "\u200C", "\u200D", "\u200E", "\u200F", "\uFEFF", "\u202E", "\u2066"];
+            var labels:Array = ["None", "U+200B   ZWSP", "U+200C   ZWNJ", "U+200D   ZWJ", "U+200E   LRM", "U+200F   RLM", "U+FEFF   BOM", "U+202E   RLO", "U+2066   LRI"];
             for (var i:int = 0; i < controls.length; i++) {
-                var y:int = 100 + 53 * i;
+                var y:int = 96 + 42 * i;
                 graphics.lineStyle(1, 0xD0DEE7);
                 graphics.moveTo(20, y - 3);
                 graphics.lineTo(637, y - 3);

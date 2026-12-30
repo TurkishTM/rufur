@@ -10,3 +10,6 @@ swf_version = 41
 [fonts.a]
 family = "TestArabic"
 path = "TestArabic.ttf"
+
+[player_options]
+text_direction = "rtl"
