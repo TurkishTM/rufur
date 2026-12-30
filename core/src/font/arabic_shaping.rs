@@ -691,9 +691,10 @@ fn apply_forms(text: &[char], clusters: &[Cluster], glyph_chars: &mut [Option<ch
         let base = c.idx[0];
         let o = text[base] as u32;
         if is_dropped_formatting_control(text[base]) {
-            for &i in &c.idx {
-                glyph_chars[i] = None;
-            }
+            // A mark that follows the control sits in the control's cluster, because a mark joins
+            // the previous cluster whatever that cluster is. The control draws nothing; the mark
+            // still does, so only the control's own slot is cleared.
+            glyph_chars[base] = None;
             continue;
         }
         if kind == Join::None {
@@ -745,11 +746,13 @@ pub(super) fn needs_bidi(c: char, direction: ParagraphDirection) -> bool {
 /// of their own: "09 " followed by "AB" in a right-to-left field would otherwise draw " 09AB"
 /// where the unsplit text draws "AB 09".
 pub(crate) fn spans_share_run(
-    _direction: ParagraphDirection,
+    direction: ParagraphDirection,
     before: Option<char>,
     after: Option<char>,
 ) -> bool {
-    before.is_some_and(is_rtl_letter) && after.is_some_and(is_rtl_letter)
+    direction == ParagraphDirection::Rtl
+        || before.is_some_and(is_rtl_letter)
+        || after.is_some_and(is_rtl_letter)
 }
 
 /// Resolve the bidi level of each cluster: the paragraph direction from `direction` (or the first
