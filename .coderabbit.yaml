@@ -1,0 +1,41 @@
+# CodeRabbit config for TurkishTM/rufur (public repo, open-source plan)
+language: en-US # review text in English; set "ar" if you want Arabic reviews
+
+reviews:
+  profile: chill # balanced feedback, not nitpicky
+  high_level_summary: true # one-paragraph summary at the top of each review
+  sequence_diagrams: false # off: noisy on Rust diffs
+  auto_review:
+    enabled: true # review every PR automatically
+    drafts: false # wait until the PR is marked ready
+  path_filters: # files CodeRabbit never reviews
+    - "!**/*.swf" # compiled Flash fixtures, binary
+    - "!**/*.fla" # Flash source files, binary
+    - "!tests/tests/swfs/**/output.txt" # expected trace output, compared exactly
+    - "!Cargo.lock"
+    - "!web/package-lock.json"
+  path_instructions: # per-area review guidance
+    - path: "core/src/**"
+      instructions: |
+        Arabic and RTL shaping is the point of this fork, but existing LTR behavior must not change.
+        On changes to text layout, bidi resolution, or font fallback: check that explicit bidi controls
+        (LRE RLE LRO RLO PDF LRI RLI FSI PDI) are honored, that runs are not reordered when a direction is
+        forced, and that the width measured for a run matches the width used to draw it. Flag behavior
+        changes that no fixture under tests/tests/swfs covers.
+    - path: "render/**"
+      instructions: |
+        Renderer changes are visual. Ask for before/after evidence (screenshot or a new imgtests fixture)
+        rather than judging the diff alone, and flag pixel-output changes that no imgtests fixture pins.
+    - path: "tests/tests/**"
+      instructions: |
+        Each fixture directory is test.swf (generated, binary), test.toml, and output.txt (expected trace,
+        compared exactly). test.swf and output.txt are excluded from review; review test.toml instead:
+        num_ticks, tick_rate, known_failure, and filter should be deliberate, and a new fixture should say
+        which Flash behavior it pins. Do not request formatting or cleanup in expected-output files.
+    - path: "**/Cargo.toml"
+      instructions: |
+        CI builds with --locked and a fixed feature set (lzma,jpegxr,imgtests). Flag new dependencies,
+        feature-flag changes, or version bumps that need Cargo.lock updated in the same PR.
+  tools:
+    clippy:
+      enabled: true # run clippy on the Rust changes
