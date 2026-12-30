@@ -1,0 +1,23 @@
+num_ticks = 1
+
+[[compilers]]
+type = "Asc"
+target = "test.swf"
+class = "Test"
+scripts = ["Test.as"]
+swf_version = 41
+
+[default_fonts]
+sans = ["TestFontA"]
+
+[fonts.a]
+family = "TestFontA"
+path = "TestFontA.ttf"
+
+[fonts.arabic]
+family = "TestArabic"
+path = "TestArabic.ttf"
+
+[font_sorts.a]
+family = "TestFontA"
+sort = ["a", "arabic"]
