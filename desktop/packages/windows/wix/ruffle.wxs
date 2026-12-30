@@ -26,7 +26,7 @@ http://wixtoolset.org/schemas/v4/wxs/util https://raw.githubusercontent.com/wixt
     <Package
             Name='Rufur'
             UpgradeCode='$(var.UpgradeCode)'
-            Manufacturer='Ruffle LLC'
+            Manufacturer='Rufur'
             Language='1033'
             Codepage='65001'
             Version='$(env.RUFUR_VERSION)'
