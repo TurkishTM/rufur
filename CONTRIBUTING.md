@@ -46,8 +46,9 @@ find something else worth fixing on the way, open another issue.
 
 - A bug fix comes with a test that fails without the change and passes with it.
 - A feature comes with tests for the behaviour it adds.
-- Rendering work comes with a visual fixture: an `expected.png` produced by Flash
-  Player 32, at a stated quality level, with the comparison written down.
+- Rendering work comes with a visual fixture: a `{name}.expected.png` produced
+  by Flash Player 32, at a stated quality level, with the comparison written
+  down.
 
 A pull request without tests is not reviewed.
 
@@ -73,20 +74,26 @@ Linux, add `,freetype` to the feature list.
 ```
 cargo fmt --all -- --check
 cargo clippy --all --all-features --tests -- -D warnings
+cargo clippy --all --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 
 cargo nextest run --profile ci --cargo-profile ci --workspace --locked \
     --no-fail-fast -j 4 --features lzma,jpegxr,imgtests
 cargo test --doc --profile ci --workspace --locked --no-fail-fast -j 4 \
     --features lzma,jpegxr,imgtests
+
+cd fuzz/
+cargo fmt --all -- --check
+cargo clippy --all -- -D warnings
+cd ..
 ```
 
 `cargo nextest` is installed with `cargo install cargo-nextest --locked`.
 If you
 touched Markdown, run `panache format --check .` (panache 3.20.0).
 If you touched
-dependencies, run `cargo sort --workspace --grouped --check --no-format . fuzz`
-and `cargo machete`.
+dependencies, run `cargo sort --workspace --grouped --check --no-format . fuzz`,
+`cargo machete`, and `cargo deny check`.
 
 Changes to Markdown only do not run the Rust jobs; the workflow skips them.
 That
