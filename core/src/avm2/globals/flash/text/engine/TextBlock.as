@@ -38,6 +38,7 @@ package flash.text.engine {
             if (baselineZero) {
                 this.baselineZero = baselineZero;
             }
+            this.bidiLevel = bidiLevel;
             if (baselineFontDescription) {
                 this.baselineFontDescription = baselineFontDescription;
                 this.baselineFontSize = baselineFontSize;

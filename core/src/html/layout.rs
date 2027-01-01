@@ -18,6 +18,7 @@ use std::mem;
 use std::ops::Range;
 use std::slice::Iter;
 use swf::{Rectangle, Twips};
+use unicode_bidi::{Level, utf16::ParagraphBidiInfo};
 
 #[derive(Clone)]
 pub struct LayoutParams<'gc> {
@@ -46,6 +47,7 @@ pub struct LayoutBuilder<'a, 'gc> {
 
     /// Base paragraph direction for right-to-left device text shaping.
     paragraph_direction: ParagraphDirection,
+    line_direction: ParagraphDirection,
 
     /// The position to put text into.
     ///
@@ -151,6 +153,7 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
             is_word_wrap: params.is_word_wrap,
             font_type: params.font_type,
             paragraph_direction: params.paragraph_direction,
+            line_direction: params.paragraph_direction,
         }
     }
 
@@ -192,8 +195,6 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
         self.font_set = Some(font_set);
         self.newspan(span);
 
-        let params = EvalParameters::from_span_with_direction(span, self.paragraph_direction);
-
         for range in span_text.split_indices([b'\n', b'\r', b'\t']) {
             let slice_start = range.start;
             let text = &span_text[range];
@@ -214,6 +215,8 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
 
             let start = span_start + slice_start;
 
+            self.line_direction = span.direction.unwrap_or(self.paragraph_direction);
+            let params = EvalParameters::from_span_with_direction(span, self.line_direction);
             let mut last_breakpoint = 0;
 
             if self.is_word_wrap {
@@ -306,6 +309,52 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
         }
     }
 
+    /// FTE style spans are stored in logical order. Give each contiguous
+    /// box its visual origin without changing the UTF-16 range it owns.
+    fn position_fte_boxes(&mut self) {
+        if self.font_type != FontType::EmbeddedCFF
+            || self.boxes.len() < 2
+            || self.current_line_span.direction.is_none()
+        {
+            return;
+        }
+        let start = self.boxes[0].start();
+        let end = self.boxes.last().unwrap().end();
+        if end <= start || self.boxes.iter().any(|b| b.end() <= b.start()) {
+            return;
+        }
+        let units: Vec<_> = self.text[start..end].iter().collect();
+        let base = if self.line_direction == ParagraphDirection::Rtl {
+            Level::rtl()
+        } else {
+            Level::ltr()
+        };
+        let bidi = ParagraphBidiInfo::new(&units, Some(base));
+        let levels = bidi.reordered_levels(0..units.len());
+        let mut rank = vec![0; units.len()];
+        for (x, i) in ParagraphBidiInfo::reorder_visual(&levels)
+            .into_iter()
+            .enumerate()
+        {
+            rank[i] = x;
+        }
+        let mut order: Vec<_> = (0..self.boxes.len()).collect();
+        order.sort_by_cached_key(|&i| {
+            let b = &self.boxes[i];
+            rank[b.start() - start..b.end() - start]
+                .iter()
+                .min()
+                .copied()
+        });
+        let mut x = self.boxes[0].bounds.offset_x();
+        for i in order {
+            let b = &mut self.boxes[i];
+            let dx = x - b.bounds.offset_x();
+            b.bounds += Position::from((dx, Twips::ZERO));
+            x += b.bounds.width();
+        }
+    }
+
     /// Apply all indents and alignment to the current line, if necessary.
     ///
     /// The `only_line` parameter should be flagged if this is the only line in
@@ -330,6 +379,7 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
         if self.boxes.is_empty() {
             self.append_text(WStr::empty(), end, end, span);
         }
+        self.position_fte_boxes();
         let first_box = self
             .boxes
             .first()
@@ -709,14 +759,14 @@ impl<'a, 'gc> LayoutBuilder<'a, 'gc> {
     /// work, and it should only be called internally.
     fn append_text_fragment(&mut self, text: &'a WStr, start: usize, end: usize, span: &TextSpan) {
         let font_set = self.font_set.expect("text fragment requires a font");
-        let params = EvalParameters::from_span_with_direction(span, self.paragraph_direction);
+        let params = EvalParameters::from_span_with_direction(span, self.line_direction);
         let metrics = font_set.metrics();
         let ascent = metrics.ascent(params.height());
         let descent = metrics.descent(params.height());
         let box_origin = self.cursor - (Twips::ZERO, ascent).into();
 
         let mut new_box =
-            LayoutBox::from_text(text, start, end, font_set, span, self.paragraph_direction);
+            LayoutBox::from_text(text, start, end, font_set, span, self.line_direction);
         let text_width = new_box.text_width();
         new_box.bounds = BoxBounds::from_position_and_size(
             box_origin,

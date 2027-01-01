@@ -1,5 +1,6 @@
 //! Classes that store formatting options
 
+use crate::config::ParagraphDirection;
 use crate::context::UpdateContext;
 use crate::html::iterators::TextSpanIter;
 use crate::string::{Integer, SwfStrExt as _, Units, WStr, WString};
@@ -414,6 +415,8 @@ pub struct TextSpan {
     /// This value must not cause the resulting set of text spans to exceed the
     /// length of the underlying source string.
     pub span_length: usize,
+    /// Paragraph direction set by the FTE block composing this line.
+    pub direction: Option<ParagraphDirection>,
 
     pub font: TextSpanFont,
     pub style: TextSpanStyle,
@@ -451,6 +454,7 @@ impl Default for TextSpan {
     fn default() -> Self {
         Self {
             span_length: 0,
+            direction: None,
             image: None,
             font: TextSpanFont::default(),
             style: TextSpanStyle::default(),
@@ -543,7 +547,7 @@ impl TextSpan {
 
     /// Colour affects painting, but does not change the shape of a glyph.
     pub(super) fn same_layout(&self, rhs: &Self) -> bool {
-        self.font.face == rhs.font.face
+        self.direction == rhs.direction && self.font.face == rhs.font.face
             && self.font.size == rhs.font.size
             && self.font.letter_spacing == rhs.font.letter_spacing
             && self.font.kerning == rhs.font.kerning

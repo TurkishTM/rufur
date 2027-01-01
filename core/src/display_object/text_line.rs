@@ -49,6 +49,7 @@ pub struct TextLineData<'gc> {
     hide_block_from_script: Cell<bool>,
 
     specified_width: Cell<f64>,
+    content_width: Cell<Option<Twips>>,
 
     raw_text_length: Cell<u32>,
 
@@ -77,6 +78,7 @@ impl<'gc> TextLine<'gc> {
                 text_block: Lock::new(None),
                 hide_block_from_script: Cell::new(false),
                 specified_width: Cell::new(0.0),
+                content_width: Cell::new(None),
                 raw_text_length: Cell::new(0),
                 begin_index: Cell::new(0),
                 end_index: Cell::new(0),
@@ -208,6 +210,10 @@ impl<'gc> TextLine<'gc> {
         self.0.hide_block_from_script.set(value);
     }
 
+    pub(crate) fn set_content_width(self, width: Option<Twips>) {
+        self.0.content_width.set(width);
+    }
+
     pub fn specified_width(self) -> f64 {
         self.0.specified_width.get()
     }
@@ -294,7 +300,11 @@ impl<'gc> TDisplayObject<'gc> for TextLine<'gc> {
     }
 
     fn self_bounds(self, mode: BoundsMode) -> Rectangle<Twips> {
-        self.0.fallback.self_bounds(mode)
+        let bounds = self.0.fallback.self_bounds(mode);
+        self.0
+            .content_width
+            .get()
+            .map_or(bounds, |width| bounds.with_width(width))
     }
 
     fn hit_test_shape(
